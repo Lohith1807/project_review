@@ -248,7 +248,7 @@ export const exportProjectExcel = async (req, res) => {
       'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
     );
     
-    // Generate a unique filename with timestamp for every download
+    // Generate unique name for every download
     const timestamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
     const filename = `Project_Review_PROJ-${project.projectNumber || 1}_${timestamp}.xlsx`;
     
@@ -257,8 +257,8 @@ export const exportProjectExcel = async (req, res) => {
       `attachment; filename="${filename}"`
     );
 
-    res.status(200);
-    await workbook.xlsx.write(res);
+    const buffer = await workbook.xlsx.writeBuffer();
+    res.status(200).send(buffer);
   } catch (error) {
     console.error('Excel Export Error:', error);
     if (!res.headersSent) {
@@ -341,8 +341,8 @@ export const exportAllProjectsExcel = async (req, res) => {
       `attachment; filename="${filename}"`
     );
 
-    res.status(200);
-    await workbook.xlsx.write(res);
+    const buffer = await workbook.xlsx.writeBuffer();
+    res.status(200).send(buffer);
   } catch (error) {
     console.error('Bulk Excel Export Error:', error);
     if (!res.headersSent) {
