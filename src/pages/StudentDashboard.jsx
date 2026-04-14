@@ -13,6 +13,7 @@ const StudentDashboard = () => {
   const [project, setProject] = useState(null);
   const [loading, setLoading] = useState(true);
   const [isEditing, setIsEditing] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
   
   const [formData, setFormData] = useState({
     teamLead: '',
@@ -72,7 +73,26 @@ const StudentDashboard = () => {
   };
 
   const handleFileChange = (e) => {
-    setFiles({ ...files, [e.target.name]: e.target.files[0] });
+    const file = e.target.files[0];
+    if (!file) return;
+
+    // Define Perfect Sizes
+    const MAX_IMAGE_SIZE = 2 * 1024 * 1024; // 2MB
+    const MAX_REPORT_SIZE = 8 * 1024 * 1024; // 8MB
+
+    if (e.target.name === 'report') {
+      if (file.size > MAX_REPORT_SIZE) {
+        alert('File Too Large: Reports must be under 8MB for stable database storage.');
+        e.target.value = ''; // Reset input
+        return;
+      }
+    } else if (file.size > MAX_IMAGE_SIZE) {
+      alert('Image Too Large: Please use a compressed image or screenshot under 2MB.');
+      e.target.value = ''; // Reset input
+      return;
+    }
+
+    setFiles({ ...files, [e.target.name]: file });
   };
 
   const handleMemberCountChange = (e) => {
@@ -94,6 +114,7 @@ const StudentDashboard = () => {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    setIsSubmitting(true);
     const data = new FormData();
     
     // Append text fields
@@ -116,7 +137,16 @@ const StudentDashboard = () => {
       setIsEditing(false);
       setFiles({ initialImage: null, finalImage: null, report: null });
     } catch (err) {
-      alert(err.response?.data?.message || 'Submission Protocol Error');
+      console.error('Submission Error:', err);
+      if (err.code === 'ECONNABORTED') {
+        alert('Upload Timeout: Your files are too large or your connection is slow. Please try reducing image sizes or use a faster network.');
+      } else if (err.code === 'ERR_NETWORK') {
+        alert('Network Error: The server could not be reached. If you are uploading large files (>5MB), the system may be rejecting them. Try smaller files.');
+      } else {
+        alert(err.response?.data?.message || 'Submission Protocol Error: Please check your network or reduce file sizes.');
+      }
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
@@ -211,7 +241,7 @@ const StudentDashboard = () => {
                      onChange={handleFileChange} 
                      required={!project}
                    />
-                   <p style={{ fontSize: '9px', color: '#94a3b8', marginTop: '0.4rem', textTransform: 'uppercase' }}>Allowed: PDF, DOCX, PPTX (MAX 10MB)</p>
+                   <p style={{ fontSize: '9px', color: '#94a3b8', marginTop: '0.4rem', textTransform: 'uppercase' }}>Allowed: PDF, DOCX, PPTX UNDER 8MB</p>
                 </div>
 
                 <div className="grid-2">
@@ -225,6 +255,7 @@ const StudentDashboard = () => {
                         onChange={handleFileChange} 
                         required={!project}
                       />
+                      <p style={{ fontSize: '8px', color: '#94a3b8', marginTop: '0.3rem', textTransform: 'uppercase' }}>MAX IMAGE SIZE: 2MB</p>
                    </div>
                    <div className="form-group">
                       <label className="official-label">Final Outcome of Application</label>
@@ -236,12 +267,13 @@ const StudentDashboard = () => {
                         onChange={handleFileChange} 
                         required={!project}
                       />
+                      <p style={{ fontSize: '8px', color: '#94a3b8', marginTop: '0.3rem', textTransform: 'uppercase' }}>MAX IMAGE SIZE: 2MB</p>
                    </div>
                 </div>
 
                 <div style={{ display: 'flex', gap: '1rem', marginTop: '2.5rem', paddingTop: '2rem', borderTop: '1px solid #f8fafc' }}>
-                   <button type="submit" className="btn-portal" style={{ flex: 1, letterSpacing: '0.15em', fontWeight: '900', justifyContent: 'center' }}>
-                      SUBMIT YOUR PROJECT DETAILS
+                   <button type="submit" className="btn-portal" style={{ flex: 1, letterSpacing: '0.15em', fontWeight: '900', justifyContent: 'center' }} disabled={isSubmitting}>
+                      {isSubmitting ? 'SECURELY UPLOADING...' : 'SUBMIT YOUR PROJECT DETAILS'}
                    </button>
                    {isEditing && (
                      <button type="button" onClick={() => setIsEditing(false)} className="btn-portal btn-secondary" style={{ width: 'auto' }}>
@@ -360,6 +392,39 @@ const StudentDashboard = () => {
                 </div>
              </div>
           </div>
+        )}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {isSubmitting && (
+          <motion.div 
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            style={{
+              position: 'fixed',
+              inset: 0,
+              background: 'rgba(15, 23, 42, 0.8)',
+              backdropFilter: 'blur(8px)',
+              zIndex: 9999,
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              justifyContent: 'center',
+              color: 'white'
+            }}
+          >
+            <div className="loader-ring" style={{ width: '64px', height: '64px', border: '4px solid rgba(255,255,255,0.1)', borderTopColor: '#e11d48' }}></div>
+            <motion.p 
+              initial={{ y: 10, opacity: 0 }}
+              animate={{ y: 0, opacity: 1 }}
+              transition={{ delay: 0.2 }}
+              style={{ marginTop: '1.5rem', fontWeight: '900', letterSpacing: '0.2em', fontSize: '12px', textTransform: 'uppercase' }}
+            >
+              Syncing Artifacts with Secure Registry...
+            </motion.p>
+            <p style={{ marginTop: '0.5rem', fontSize: '10px', opacity: 0.5, fontStyle: 'italic' }}>Please do not refresh the page during protocol handshake</p>
+          </motion.div>
         )}
       </AnimatePresence>
     </div>

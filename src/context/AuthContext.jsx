@@ -8,7 +8,8 @@ const API_BASE_URL = process.env.REACT_APP_API_URL || window.location.origin;
 axios.defaults.baseURL = API_BASE_URL;
 
 // Add request timeout and error handling
-axios.defaults.timeout = 10000;
+// Increased timeout to 60s to allow for large file uploads (Base64 conversion is heavy)
+axios.defaults.timeout = 60000;
 
 export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null);

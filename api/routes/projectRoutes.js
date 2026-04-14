@@ -21,7 +21,10 @@ const storage = multer.memoryStorage();
 
 const upload = multer({ 
   storage,
-  limits: { fileSize: 10 * 1024 * 1024 } // 10MB limit
+  limits: { 
+    fileSize: 10 * 1024 * 1024, // 10MB per file
+    fieldSize: 20 * 1024 * 1024 // 20MB for fields (needed for base64)
+  }
 });
 
 const uploadFields = upload.fields([
