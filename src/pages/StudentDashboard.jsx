@@ -421,9 +421,9 @@ const StudentDashboard = () => {
               transition={{ delay: 0.2 }}
               style={{ marginTop: '1.5rem', fontWeight: '900', letterSpacing: '0.2em', fontSize: '12px', textTransform: 'uppercase' }}
             >
-              Syncing Artifacts with Secure Registry...
+              Uploading Your Project Details...
             </motion.p>
-            <p style={{ marginTop: '0.5rem', fontSize: '10px', opacity: 0.5, fontStyle: 'italic' }}>Please do not refresh the page during protocol handshake</p>
+            <p style={{ marginTop: '0.5rem', fontSize: '10px', opacity: 0.5, fontStyle: 'italic' }}>Please do not refresh the page during Uploading</p>
           </motion.div>
         )}
       </AnimatePresence>
