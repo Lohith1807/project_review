@@ -129,9 +129,8 @@ const StudentDashboard = () => {
     if (files.report) data.append('report', files.report);
 
     try {
-      const config = { headers: { 'Content-Type': 'multipart/form-data' } };
-      if (project) await axios.put(`/api/projects/update/${project._id}`, data, config);
-      else await axios.post('/api/projects/submit', data, config);
+      if (project) await axios.put(`/api/projects/update/${project._id}`, data);
+      else await axios.post('/api/projects/submit', data);
       
       fetchMyProject();
       setIsEditing(false);
@@ -406,6 +405,7 @@ const StudentDashboard = () => {
               inset: 0,
               background: 'rgba(15, 23, 42, 0.8)',
               backdropFilter: 'blur(8px)',
+              WebkitBackdropFilter: 'blur(8px)',
               zIndex: 9999,
               display: 'flex',
               flexDirection: 'column',

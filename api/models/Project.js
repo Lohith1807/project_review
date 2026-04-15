@@ -69,6 +69,11 @@ const projectSchema = new mongoose.Schema({
   }
 }, { timestamps: true });
 
+// Optimize lookups for the Vercel Interceptor
+projectSchema.index({ initialImageUrl: 1 });
+projectSchema.index({ finalImageUrl: 1 });
+projectSchema.index({ reportUrl: 1 });
+
 projectSchema.pre('save', async function(next) {
   if (this.isNew) {
     const lastProject = await this.constructor.findOne({}, {}, { sort: { 'projectNumber': -1 } });

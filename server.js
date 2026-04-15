@@ -59,7 +59,11 @@ app.use(express.static(path.join(__dirname, 'dist')));
 
 // Database connection
 const MONGODB_URI = process.env.MONGODB_URI;
-mongoose.connect(MONGODB_URI)
+mongoose.connect(MONGODB_URI, { 
+  maxPoolSize: 50, 
+  serverSelectionTimeoutMS: 5000,
+  socketTimeoutMS: 45000 
+})
   .then(() => console.log('✅ Synchronized with MongoDB Atlas Cluster'))
   .catch(err => console.error('❌ Connectivity Terminal Error:', err));
 

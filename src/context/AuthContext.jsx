@@ -31,8 +31,11 @@ export const AuthProvider = ({ children }) => {
       setUser(res.data);
     } catch (err) {
       console.warn('Failed to fetch user:', err.message);
-      localStorage.removeItem('token');
-      delete axios.defaults.headers.common['Authorization'];
+      if (err.response?.status === 401 || err.response?.status === 403) {
+        localStorage.removeItem('token');
+        delete axios.defaults.headers.common['Authorization'];
+        setUser(null);
+      }
     } finally {
       setLoading(false);
     }

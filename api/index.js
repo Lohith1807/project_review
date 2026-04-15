@@ -30,6 +30,7 @@ app.get('/api/health', (req, res) => {
 if (process.env.MONGODB_URI) {
   console.log('📡 Connecting to MongoDB...');
   mongoose.connect(process.env.MONGODB_URI, {
+    maxPoolSize: 50,
     serverSelectionTimeoutMS: 5000,
     socketTimeoutMS: 45000,
   })
