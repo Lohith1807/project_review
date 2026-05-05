@@ -1,20 +1,9 @@
 {
   "version": 2,
   "buildCommand": "npm run build",
-  "devCommand": "npm run dev:server",
-  "env": {
-    "MONGODB_URI": "mongodb+srv://db_admin:UYoYO9Gu1Uv13e8U@verification.v1kp1qt.mongodb.net/?appName=verification",
-    "JWT_SECRET": "project_key",
-    "NODE_ENV": "production"
-  },
+  "outputDirectory": "dist",
+  "framework": "vite",
   "rewrites": [
-    { "source": "/api/(.*)", "destination": "/api" },
     { "source": "/(.*)", "destination": "/index.html" }
-  ],
-  "functions": {
-    "api/index.js": {
-      "memory": 1024,
-      "maxDuration": 30
-    }
-  }
+  ]
 }
