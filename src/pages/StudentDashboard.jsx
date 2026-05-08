@@ -6,7 +6,7 @@ import {
   Send, Edit3, Github, FileText, Image as ImageIcon, Plus, 
   CheckCircle, Clock, AlertCircle, Sparkles,
   ArrowUpRight, ShieldCheck, ClipboardList, Inbox, Trash2,
-  Search
+  Search, ChevronLeft
 } from 'lucide-react';
 
 const StudentDashboard = () => {
@@ -297,7 +297,20 @@ const StudentDashboard = () => {
                       <p className="sub-title-registry" style={{ opacity: 0.5 }}>submission protocol</p>
                    </div>
                 </div>
-                <button onClick={() => setView('list')} style={{ background: 'none', border: 'none', color: '#94a3b8', fontSize: '10px', fontWeight: '800', cursor: 'pointer' }}>CANCEL</button>
+                <button 
+                  onClick={() => setView('list')} 
+                  style={{ 
+                    background: 'none', 
+                    border: 'none', 
+                    color: 'var(--brand-primary)', 
+                    fontSize: '11px', 
+                    fontWeight: '800', 
+                    cursor: 'pointer',
+                    letterSpacing: '0.05em'
+                  }}
+                >
+                  CANCEL
+                </button>
              </div>
              
               <form onSubmit={handleSubmit}>
@@ -386,9 +399,25 @@ const StudentDashboard = () => {
             key="details"
             initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }}
           >
-            <div className="header-flex" style={{ marginBottom: '2rem' }}>
-              <button onClick={() => setView('list')} className="link-text" style={{ fontSize: '10px', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                ← BACK TO DIRECTORY
+            <div className="header-flex" style={{ marginBottom: '2rem', alignItems: 'center' }}>
+              <button 
+                onClick={() => setView('list')} 
+                style={{ 
+                  width: '38px', 
+                  height: '38px', 
+                  display: 'flex', 
+                  alignItems: 'center', 
+                  justifyContent: 'center', 
+                  background: 'white', 
+                  border: '1px solid #e2e8f0', 
+                  borderRadius: '10px', 
+                  cursor: 'pointer',
+                  color: '#475569',
+                  boxShadow: 'var(--shadow-sm)'
+                }}
+                title="Back to Directory"
+              >
+                <ChevronLeft size={20} />
               </button>
               {selectedProject.status !== 'Approved' && (
                 <button onClick={() => editProject(selectedProject)} className="btn-portal btn-secondary" style={{ padding: '0.5rem 1rem', fontSize: '10px' }}>
