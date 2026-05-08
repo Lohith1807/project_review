@@ -13,12 +13,24 @@ const TeacherDashboard = () => {
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState('All');
+  const [batchFilter, setBatchFilter] = useState('All');
+  const [availableBatches, setAvailableBatches] = useState([]);
 
   const [isExporting, setIsExporting] = useState(false);
 
   useEffect(() => {
     fetchProjects();
+    fetchAvailableBatches();
   }, []);
+
+  const fetchAvailableBatches = async () => {
+    try {
+      const res = await axios.get('/api/projects/batches/unique');
+      setAvailableBatches(res.data);
+    } catch (err) {
+      console.error('Failed to fetch batches:', err);
+    }
+  };
 
   const fetchProjects = async () => {
     try {
@@ -101,7 +113,8 @@ const TeacherDashboard = () => {
         m.registrationNumber?.toLowerCase().includes(searchLower)
       );
     const matchesStatus = statusFilter === 'All' || p.status === statusFilter;
-    return matchesSearch && matchesStatus;
+    const matchesBatch = batchFilter === 'All' || p.batch === batchFilter;
+    return matchesSearch && matchesStatus && matchesBatch;
   });
 
   const stats = [
@@ -188,6 +201,21 @@ const TeacherDashboard = () => {
                  </button>
               ))}
            </div>
+
+           <div className="filter-group" style={{ marginLeft: 'auto' }}>
+              <span style={{ fontSize: '10px', fontWeight: '800', color: '#94a3b8', marginRight: '0.5rem', textTransform: 'uppercase' }}>Batch:</span>
+              <select 
+                className="form-input" 
+                style={{ width: 'auto', padding: '0.25rem 2rem 0.25rem 0.75rem', height: '32px', fontSize: '11px' }}
+                value={batchFilter}
+                onChange={(e) => setBatchFilter(e.target.value)}
+              >
+                <option value="All">All Batches</option>
+                {availableBatches.map(b => (
+                  <option key={b} value={b}>{b}</option>
+                ))}
+              </select>
+           </div>
         </div>
 
         <div style={{ flex: 1 }}>
@@ -210,7 +238,7 @@ const TeacherDashboard = () => {
                            <div style={{ width: '28px', height: '28px', background: '#f8fafc', borderRadius: '4px', fontSize: '10px', fontWeight: '800', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#64748b', border: '1px solid #e2e8f0', textTransform: 'uppercase' }} className="hidden-mobile">{p.teamLead?.charAt(0)}</div>
                            <span style={{ fontWeight: '700', color: '#0f172a' }}>{p.teamLead}</span>
                         </div>
-                        <span style={{ fontSize: '9px', fontWeight: '800', color: '#e11d48', marginTop: '0.25rem' }}>ID: {p.projectNumber || '1'} | {p.registrationNumber}</span>
+                        <span style={{ fontSize: '9px', fontWeight: '800', color: '#e11d48', marginTop: '0.25rem' }}>ID: {p.projectNumber || '1'} | {p.registrationNumber} | BATCH: {p.batch || '2024'}</span>
                         
                         {/* Mobile Actions Overlay/Stack */}
                         <div className="mobile-actions-stack" style={{ display: 'none', gap: '1rem', marginTop: '0.75rem' }}>

@@ -9,7 +9,8 @@ import {
   evaluateProject,
   deleteProject,
   exportProjectExcel,
-  exportAllProjectsExcel
+  exportAllProjectsExcel,
+  getUniqueBatches
 } from '../controllers/projectController.js';
 import { protect, authorize } from '../middleware/authMiddleware.js';
 import multer from 'multer';
@@ -41,6 +42,7 @@ router.get('/:id', protect, getProjectById);
 router.put('/evaluate/:id', protect, authorize('teacher'), evaluateProject);
 router.get('/export-excel/:id', protect, exportProjectExcel);
 router.get('/export-all', protect, authorize('teacher'), exportAllProjectsExcel);
+router.get('/batches/unique', protect, getUniqueBatches);
 router.delete('/:id', protect, authorize('teacher'), deleteProject);
 
 export default router;

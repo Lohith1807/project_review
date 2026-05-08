@@ -5,7 +5,7 @@ import Project from '../models/Project.js';
 
 export const submitProject = async (req, res) => {
   try {
-    const { teamLead, registrationNumber, members, githubLink, deploymentLink, deadline } = req.body;
+    const { teamLead, registrationNumber, members, githubLink, deploymentLink, deadline, batch } = req.body;
     
     // Check if team lead or registration number already submitted
     const existing = await Project.findOne({ 
@@ -24,7 +24,8 @@ export const submitProject = async (req, res) => {
       status: 'Submitted',
       submittedAt: new Date(),
       createdBy: req.user._id,
-      deadline
+      deadline,
+      batch
     });
 
     if (req.files) {
@@ -65,13 +66,14 @@ export const updateProject = async (req, res) => {
       return res.status(400).json({ message: 'Approved projects cannot be edited' });
     }
 
-    const { teamLead, registrationNumber, members, githubLink, deploymentLink } = req.body;
+    const { teamLead, registrationNumber, members, githubLink, deploymentLink, batch } = req.body;
     
     project.teamLead = teamLead || project.teamLead;
     project.registrationNumber = registrationNumber || project.registrationNumber;
     if (members) project.members = JSON.parse(members);
     project.githubLink = githubLink || project.githubLink;
     project.deploymentLink = deploymentLink || project.deploymentLink;
+    if (batch) project.batch = batch;
 
     // Handle File Updates if provided (Local Storage + Base64)
     if (req.files) {
@@ -203,6 +205,7 @@ export const exportProjectExcel = async (req, res) => {
       { header: 'Student Email ID', key: 'studentEmail', width: 30 },
       { header: 'Marks Awarded', key: 'marks', width: 15 },
       { header: 'Project Status', key: 'status', width: 20 },
+      { header: 'Batch', key: 'batch', width: 15 },
     ];
 
     // Find marks for lead
@@ -218,7 +221,8 @@ export const exportProjectExcel = async (req, res) => {
       studentRoll: project.registrationNumber,
       studentEmail: project.createdBy?.email || 'N/A',
       marks: leadMarks,
-      status: project.status
+      status: project.status,
+      batch: project.batch
     });
 
     // Add rows for Team Members
@@ -233,7 +237,8 @@ export const exportProjectExcel = async (req, res) => {
         studentRoll: member.registrationNumber,
         studentEmail: member.email,
         marks: memberMarks,
-        status: project.status
+        status: project.status,
+        batch: project.batch
       });
     });
 
@@ -288,6 +293,7 @@ export const exportAllProjectsExcel = async (req, res) => {
       { header: 'Student Email ID', key: 'studentEmail', width: 30 },
       { header: 'Marks Awarded', key: 'marks', width: 15 },
       { header: 'Project Status', key: 'status', width: 20 },
+      { header: 'Batch', key: 'batch', width: 15 },
     ];
 
     projects.forEach(project => {
@@ -303,7 +309,8 @@ export const exportAllProjectsExcel = async (req, res) => {
         studentRoll: project.registrationNumber,
         studentEmail: project.createdBy?.email || 'N/A',
         marks: leadMarks,
-        status: project.status
+        status: project.status,
+        batch: project.batch
       });
 
       // Add rows for Team Members
@@ -318,7 +325,8 @@ export const exportAllProjectsExcel = async (req, res) => {
           studentRoll: member.registrationNumber,
           studentEmail: member.email,
           marks: memberMarks,
-          status: project.status
+          status: project.status,
+          batch: project.batch
         });
       });
     });
@@ -352,5 +360,14 @@ export const exportAllProjectsExcel = async (req, res) => {
     if (!res.headersSent) {
       res.status(500).json({ message: error.message });
     }
+  }
+};
+
+export const getUniqueBatches = async (req, res) => {
+  try {
+    const batches = await Project.distinct('batch');
+    res.json(batches.sort());
+  } catch (error) {
+    res.status(500).json({ message: error.message });
   }
 };

@@ -14,6 +14,7 @@ const StudentDashboard = () => {
   const [loading, setLoading] = useState(true);
   const [isEditing, setIsEditing] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [availableBatches, setAvailableBatches] = useState([]);
   
   const [formData, setFormData] = useState({
     teamLead: '',
@@ -25,7 +26,8 @@ const StudentDashboard = () => {
     ],
     githubLink: '',
     deploymentLink: '',
-    deadline: ''
+    deadline: '',
+    batch: ''
   });
 
   const [files, setFiles] = useState({
@@ -36,7 +38,19 @@ const StudentDashboard = () => {
 
   useEffect(() => {
     fetchMyProject();
+    fetchAvailableBatches();
   }, []);
+
+  const fetchAvailableBatches = async () => {
+    try {
+      const res = await axios.get('/api/projects/batches/unique');
+      if (res.data && res.data.length > 0) {
+        setAvailableBatches(res.data.sort());
+      }
+    } catch (err) {
+      console.error('Failed to fetch batches:', err);
+    }
+  };
 
   const fetchMyProject = async () => {
     try {
@@ -57,7 +71,8 @@ const StudentDashboard = () => {
           ],
           githubLink: res.data.githubLink,
           deploymentLink: res.data.deploymentLink || '',
-          deadline: res.data.deadline ? new Date(res.data.deadline).toISOString().split('T')[0] : ''
+          deadline: res.data.deadline ? new Date(res.data.deadline).toISOString().split('T')[0] : '',
+          batch: res.data.batch || ''
         });
       }
     } catch (err) {
@@ -178,11 +193,20 @@ const StudentDashboard = () => {
                       <label className="official-label">Team Lead Name</label>
                       <input type="text" name="teamLead" className="form-input" value={formData.teamLead} onChange={handleInputChange} required autoComplete="off" />
                    </div>
-                   <div className="form-group">
-                      <label className="official-label">Registration Number</label>
-                      <input type="text" name="registrationNumber" className="form-input" value={formData.registrationNumber} onChange={handleInputChange} required autoComplete="off" />
-                   </div>
-                </div>
+                    <div className="form-group">
+                       <label className="official-label">Registration Number</label>
+                       <input type="text" name="registrationNumber" className="form-input" value={formData.registrationNumber} onChange={handleInputChange} required autoComplete="off" />
+                    </div>
+                    <div className="form-group">
+                       <label className="official-label">Batch / Year</label>
+                       <select name="batch" className="form-input" value={formData.batch} onChange={handleInputChange} required>
+                          <option value="" disabled>Choose Batch...</option>
+                          {availableBatches.map(b => (
+                             <option key={b} value={b}>Batch {b}</option>
+                          ))}
+                       </select>
+                    </div>
+                 </div>
 
                 <div className="form-group">
                    <label className="official-label">Team Members Count (Excluding Lead)</label>
@@ -298,7 +322,7 @@ const StudentDashboard = () => {
                       <div>
                          <p className="official-label">Team Lead</p>
                          <p className="official-value" style={{ fontSize: '1.5rem' }}>{project.teamLead}</p>
-                         <p style={{ fontSize: '12px', fontWeight: '800', color: '#e11d48', marginTop: '0.25rem' }}>REG NO: {project.registrationNumber}</p>
+                         <p style={{ fontSize: '12px', fontWeight: '800', color: '#e11d48', marginTop: '0.25rem' }}>REG NO: {project.registrationNumber} | BATCH: {project.batch}</p>
                       </div>
                       <div>
                          <p className="official-label">Team Members</p>

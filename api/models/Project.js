@@ -66,13 +66,19 @@ const projectSchema = new mongoose.Schema({
   projectNumber: {
     type: Number,
     unique: true
+  },
+  batch: {
+    type: String,
+    required: true,
+    trim: true
   }
 }, { timestamps: true });
 
-// Optimize lookups for the Vercel Interceptor
+// Optimize lookups
 projectSchema.index({ initialImageUrl: 1 });
 projectSchema.index({ finalImageUrl: 1 });
 projectSchema.index({ reportUrl: 1 });
+projectSchema.index({ batch: 1 });
 
 projectSchema.pre('save', async function(next) {
   if (this.isNew) {
