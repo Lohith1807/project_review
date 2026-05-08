@@ -5,13 +5,16 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { 
   Send, Edit3, Github, FileText, Image as ImageIcon, Plus, 
   CheckCircle, Clock, AlertCircle, Sparkles,
-  ArrowUpRight, ShieldCheck, ClipboardList
+  ArrowUpRight, ShieldCheck, ClipboardList, Inbox, Trash2,
+  Search
 } from 'lucide-react';
 
 const StudentDashboard = () => {
   const { user } = useContext(AuthContext);
-  const [project, setProject] = useState(null);
+  const [projects, setProjects] = useState([]);
+  const [selectedProject, setSelectedProject] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [view, setView] = useState('list'); // 'list', 'form', 'details'
   const [isEditing, setIsEditing] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [availableBatches, setAvailableBatches] = useState([]);
@@ -37,7 +40,7 @@ const StudentDashboard = () => {
   });
 
   useEffect(() => {
-    fetchMyProject();
+    fetchMyProjects();
     fetchAvailableBatches();
   }, []);
 
@@ -52,29 +55,10 @@ const StudentDashboard = () => {
     }
   };
 
-  const fetchMyProject = async () => {
+  const fetchMyProjects = async () => {
     try {
       const res = await axios.get('/api/projects/my');
-      setProject(res.data);
-      if (res.data) {
-        setFormData({
-          teamLead: res.data.teamLead,
-          registrationNumber: res.data.registrationNumber || '',
-          memberCount: res.data.members?.length || 2,
-          members: res.data.members?.length ? res.data.members.map(m => ({
-            name: m.name || '',
-            registrationNumber: m.registrationNumber || '',
-            email: m.email || ''
-          })) : [
-            { name: '', registrationNumber: '', email: '' },
-            { name: '', registrationNumber: '', email: '' }
-          ],
-          githubLink: res.data.githubLink,
-          deploymentLink: res.data.deploymentLink || '',
-          deadline: res.data.deadline ? new Date(res.data.deadline).toISOString().split('T')[0] : '',
-          batch: res.data.batch || ''
-        });
-      }
+      setProjects(Array.isArray(res.data) ? res.data : []);
     } catch (err) {
       console.error(err);
     } finally {
@@ -91,19 +75,18 @@ const StudentDashboard = () => {
     const file = e.target.files[0];
     if (!file) return;
 
-    // Define Perfect Sizes
     const MAX_IMAGE_SIZE = 2 * 1024 * 1024; // 2MB
     const MAX_REPORT_SIZE = 8 * 1024 * 1024; // 8MB
 
     if (e.target.name === 'report') {
       if (file.size > MAX_REPORT_SIZE) {
         alert('File Too Large: Reports must be under 8MB for stable database storage.');
-        e.target.value = ''; // Reset input
+        e.target.value = '';
         return;
       }
     } else if (file.size > MAX_IMAGE_SIZE) {
       alert('Image Too Large: Please use a compressed image or screenshot under 2MB.');
-      e.target.value = ''; // Reset input
+      e.target.value = '';
       return;
     }
 
@@ -127,38 +110,76 @@ const StudentDashboard = () => {
     setFormData({ ...formData, members: newMembers });
   };
 
+  const resetForm = () => {
+    setFormData({
+      teamLead: user?.name || '',
+      registrationNumber: '',
+      memberCount: 2,
+      members: [
+        { name: '', registrationNumber: '', email: '' },
+        { name: '', registrationNumber: '', email: '' }
+      ],
+      githubLink: '',
+      deploymentLink: '',
+      deadline: '',
+      batch: ''
+    });
+    setFiles({ initialImage: null, finalImage: null, report: null });
+    setIsEditing(false);
+  };
+
+  const startNewSubmission = () => {
+    resetForm();
+    setView('form');
+  };
+
+  const editProject = (p) => {
+    setFormData({
+      teamLead: p.teamLead,
+      registrationNumber: p.registrationNumber || '',
+      memberCount: p.members?.length || 2,
+      members: p.members?.map(m => ({
+        name: m.name || '',
+        registrationNumber: m.registrationNumber || '',
+        email: m.email || ''
+      })) || [],
+      githubLink: p.githubLink,
+      deploymentLink: p.deploymentLink || '',
+      deadline: p.deadline ? new Date(p.deadline).toISOString().split('T')[0] : '',
+      batch: p.batch || ''
+    });
+    setSelectedProject(p);
+    setIsEditing(true);
+    setView('form');
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     setIsSubmitting(true);
     const data = new FormData();
     
-    // Append text fields
     Object.keys(formData).forEach(key => {
       if (key === 'members') data.append('members', JSON.stringify(formData.members));
       else data.append(key, formData[key]);
     });
 
-    // Append file fields
     if (files.initialImage) data.append('initialImage', files.initialImage);
     if (files.finalImage) data.append('finalImage', files.finalImage);
     if (files.report) data.append('report', files.report);
 
     try {
-      if (project) await axios.put(`/api/projects/update/${project._id}`, data);
-      else await axios.post('/api/projects/submit', data);
+      if (isEditing && selectedProject) {
+        await axios.put(`/api/projects/update/${selectedProject._id}`, data);
+      } else {
+        await axios.post('/api/projects/submit', data);
+      }
       
-      fetchMyProject();
-      setIsEditing(false);
-      setFiles({ initialImage: null, finalImage: null, report: null });
+      await fetchMyProjects();
+      setView('list');
+      resetForm();
     } catch (err) {
       console.error('Submission Error:', err);
-      if (err.code === 'ECONNABORTED') {
-        alert('Upload Timeout: Your files are too large or your connection is slow. Please try reducing image sizes or use a faster network.');
-      } else if (err.code === 'ERR_NETWORK') {
-        alert('Network Error: The server could not be reached. If you are uploading large files (>5MB), the system may be rejecting them. Try smaller files.');
-      } else {
-        alert(err.response?.data?.message || 'Submission Protocol Error: Please check your network or reduce file sizes.');
-      }
+      alert(err.response?.data?.message || 'Submission Protocol Error');
     } finally {
       setIsSubmitting(false);
     }
@@ -169,11 +190,102 @@ const StudentDashboard = () => {
   return (
     <div className="main-wrapper">
       <AnimatePresence mode="wait">
-        {!project || isEditing ? (
+        
+        {/* VIEW 1: PROJECT REGISTRY LIST */}
+        {view === 'list' && (
           <motion.div 
-            initial={{ opacity: 0, scale: 0.98 }} animate={{ opacity: 1, scale: 1 }}
+            key="list"
+            initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }}
+          >
+            <div className="header-flex">
+              <div>
+                <h1 className="section-title" style={{ fontSize: '1.75rem' }}>My Submissions</h1>
+                <p className="sub-title-registry">Personal Project History</p>
+              </div>
+              <button 
+                onClick={startNewSubmission} 
+                className="btn-portal" 
+                style={{ minWidth: '220px', justifyContent: 'center' }}
+              >
+                <Plus size={14} /> NEW PROJECT SUBMISSION
+              </button>
+            </div>
+
+            <div className="registry-pane" style={{ marginTop: '2rem' }}>
+              <div className="registry-header" style={{ background: '#f8fafc' }}>
+                <h3 style={{ fontSize: '11px', fontWeight: '900', color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.1em' }}>Project Directory</h3>
+              </div>
+              
+              <table className="official-table">
+                <thead>
+                  <tr>
+                    <th>Project Details</th>
+                    <th className="hide-tablet">Team Members</th>
+                    <th className="hidden-mobile">Date</th>
+                    <th>Status</th>
+                    <th style={{ textAlign: 'right' }}>Action</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {projects.length > 0 ? projects.map((p) => (
+                    <tr key={p._id}>
+                      <td>
+                        <div style={{ display: 'flex', flexDirection: 'column' }}>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+                            <div style={{ width: '24px', height: '24px', background: '#f8fafc', borderRadius: '4px', fontSize: '9px', fontWeight: '800', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#64748b', border: '1px solid #e2e8f0' }}>{p.teamLead?.charAt(0)}</div>
+                            <span style={{ fontWeight: '700', color: '#0f172a' }}>{p.teamLead}</span>
+                          </div>
+                          <span style={{ fontSize: '9px', fontWeight: '800', color: '#e11d48', marginTop: '0.25rem' }}>ID: {p.projectNumber || '1'} | {p.registrationNumber} | BATCH: {p.batch}</span>
+                        </div>
+                      </td>
+                      <td className="hide-tablet" style={{ color: '#64748b', fontSize: '11px' }}>
+                        {p.members?.map(m => m.name).join(', ')}
+                      </td>
+                      <td className="hidden-mobile" style={{ color: '#94a3b8', fontSize: '11px' }}>
+                        {new Date(p.submittedAt).toLocaleDateString('en-GB')}
+                      </td>
+                      <td>
+                        <span className={`status-badge ${
+                          p.status === 'Approved' ? 'status-approved' : 
+                          p.status === 'Needs Improvement' ? 'status-needs' : 
+                          'status-pending'
+                        }`}>
+                          {p.status}
+                        </span>
+                      </td>
+                      <td style={{ textAlign: 'right' }}>
+                        <button 
+                          onClick={() => { setSelectedProject(p); setView('details'); }}
+                          className="link-text"
+                          style={{ fontStyle: 'italic', display: 'flex', alignItems: 'center', gap: '4px', justifyContent: 'flex-end', width: '100%' }}
+                        >
+                          View Review <ArrowUpRight size={14} />
+                        </button>
+                      </td>
+                    </tr>
+                  )) : (
+                    <tr>
+                      <td colSpan="5" style={{ padding: '6rem 0', textAlign: 'center' }}>
+                        <div style={{ opacity: 0.2, display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+                          <Inbox size={60} strokeWidth={1} />
+                          <p style={{ fontSize: '10px', fontWeight: '900', textTransform: 'uppercase', letterSpacing: '0.2em', marginTop: '1rem' }}>NO PROJECTS SUBMITTED YET</p>
+                        </div>
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </motion.div>
+        )}
+
+        {/* VIEW 2: SUBMISSION FORM */}
+        {view === 'form' && (
+          <motion.div 
+            key="form"
+            initial={{ opacity: 0, scale: 0.98 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.98 }}
             className="evidence-card"
-            style={{ maxWidth: '600px', margin: '0 auto', boxShadow: 'var(--shadow-lg)', padding: '3rem' }}
+            style={{ maxWidth: '600px', margin: '0 auto', padding: '3rem' }}
           >
              <div className="dossier-header" style={{ marginBottom: '2.5rem' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
@@ -181,10 +293,11 @@ const StudentDashboard = () => {
                       <Plus size={20} style={{ color: '#94a3b8' }} />
                    </div>
                    <div>
-                      <h3 className="section-title" style={{ fontSize: '1.25rem' }}>{project ? 'Update your project details' : 'Enter new project details'}</h3>
-                      <p className="sub-title-registry" style={{ opacity: 0.5 }}>project submission</p>
+                      <h3 className="section-title" style={{ fontSize: '1.25rem' }}>{isEditing ? 'Update Project Details' : 'New Project Submission'}</h3>
+                      <p className="sub-title-registry" style={{ opacity: 0.5 }}>submission protocol</p>
                    </div>
                 </div>
+                <button onClick={() => setView('list')} style={{ background: 'none', border: 'none', color: '#94a3b8', fontSize: '10px', fontWeight: '800', cursor: 'pointer' }}>CANCEL</button>
              </div>
              
               <form onSubmit={handleSubmit}>
@@ -198,27 +311,15 @@ const StudentDashboard = () => {
                        <input type="text" name="registrationNumber" className="form-input" value={formData.registrationNumber} onChange={handleInputChange} required autoComplete="off" />
                     </div>
                     <div className="form-group">
-                       <label className="official-label">Batch / Year</label>
-                       <select name="batch" className="form-input" value={formData.batch} onChange={handleInputChange} required>
-                          <option value="" disabled>Choose Batch...</option>
-                          {availableBatches.map(b => (
-                             <option key={b} value={b}>Batch {b}</option>
-                          ))}
-                       </select>
+                       <label className="official-label">Batch / Year (e.g., 2024-28)</label>
+                       <input type="text" name="batch" className="form-input" placeholder="e.g. 2024-28" value={formData.batch} onChange={handleInputChange} required autoComplete="off" />
                     </div>
                  </div>
 
                 <div className="form-group">
                    <label className="official-label">Team Members Count (Excluding Lead)</label>
-                   <select 
-                     className="form-input" 
-                     name="memberCount" 
-                     value={formData.memberCount} 
-                     onChange={handleMemberCountChange}
-                   >
-                     {[2, 3, 4, 5, 6].map(num => (
-                       <option key={num} value={num}>{num} Members</option>
-                     ))}
+                   <select className="form-input" name="memberCount" value={formData.memberCount} onChange={handleMemberCountChange}>
+                     {[2, 3, 4, 5, 6].map(num => <option key={num} value={num}>{num} Members</option>)}
                    </select>
                 </div>
 
@@ -227,16 +328,16 @@ const StudentDashboard = () => {
                     <div key={index} style={{ background: '#f8fafc', padding: '1.5rem', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
                        <div className="grid-2" style={{ gap: '1rem', marginBottom: '1rem' }}>
                           <div className="form-group" style={{ marginBottom: 0 }}>
-                             <label className="official-label">{index + 2}{index === 0 ? 'nd' : index === 1 ? 'rd' : 'th'} Member Name</label>
-                             <input type="text" className="form-input" placeholder="Enter name..." value={member.name} onChange={(e) => handleMemberChange(index, 'name', e.target.value)} required autoComplete="off" />
+                             <label className="official-label">Member {index + 2} Name</label>
+                             <input type="text" className="form-input" placeholder="Name..." value={member.name} onChange={(e) => handleMemberChange(index, 'name', e.target.value)} required autoComplete="off" />
                           </div>
                           <div className="form-group" style={{ marginBottom: 0 }}>
-                             <label className="official-label">{index + 2}{index === 0 ? 'nd' : index === 1 ? 'rd' : 'th'} Registration No</label>
-                             <input type="text" className="form-input" placeholder="Enter ID..." value={member.registrationNumber} onChange={(e) => handleMemberChange(index, 'registrationNumber', e.target.value)} required autoComplete="off" />
+                             <label className="official-label">Reg No</label>
+                             <input type="text" className="form-input" placeholder="ID..." value={member.registrationNumber} onChange={(e) => handleMemberChange(index, 'registrationNumber', e.target.value)} required autoComplete="off" />
                           </div>
                        </div>
                        <div className="form-group" style={{ marginBottom: 0 }}>
-                          <label className="official-label">{index + 2}{index === 0 ? 'nd' : index === 1 ? 'rd' : 'th'} Official Email</label>
+                          <label className="official-label">Official Email</label>
                           <input type="email" className="form-input" placeholder="mail@gmail.com" value={member.email} onChange={(e) => handleMemberChange(index, 'email', e.target.value)} required autoComplete="off" />
                        </div>
                     </div>
@@ -245,216 +346,172 @@ const StudentDashboard = () => {
 
                 <div className="grid-2">
                    <div className="form-group">
-                      <label className="official-label">GitHub Repository Link</label>
-                      <input type="url" name="githubLink" className="form-input" placeholder="https://github.com/..." value={formData.githubLink} onChange={handleInputChange} required />
+                      <label className="official-label">GitHub Link</label>
+                      <input type="url" name="githubLink" className="form-input" value={formData.githubLink} onChange={handleInputChange} required />
                    </div>
                    <div className="form-group">
-                      <label className="official-label">Deployment / Hosting Link</label>
-                      <input type="url" name="deploymentLink" className="form-input" placeholder="https://..." value={formData.deploymentLink} onChange={handleInputChange} required />
+                      <label className="official-label">Deployment Link</label>
+                      <input type="url" name="deploymentLink" className="form-input" value={formData.deploymentLink} onChange={handleInputChange} required />
                    </div>
                 </div>
 
                 <div className="form-group">
-                   <label className="official-label">Project Report Summary (PDF/DOC/PPTX)</label>
-                   <input 
-                     type="file" 
-                     name="report" 
-                     className="form-input" 
-                     accept=".pdf,.doc,.docx,.ppt,.pptx"
-                     onChange={handleFileChange} 
-                     required={!project}
-                   />
-                   <p style={{ fontSize: '9px', color: '#94a3b8', marginTop: '0.4rem', textTransform: 'uppercase' }}>Allowed: PDF, DOCX, PPTX UNDER 8MB</p>
+                   <label className="official-label">Project Report</label>
+                   <input type="file" name="report" className="form-input" accept=".pdf,.doc,.docx,.ppt,.pptx" onChange={handleFileChange} required={!isEditing} />
                 </div>
 
                 <div className="grid-2">
                    <div className="form-group">
-                      <label className="official-label">Starting Look of Website</label>
-                      <input 
-                        type="file" 
-                        name="initialImage" 
-                        className="form-input" 
-                        accept="image/*"
-                        onChange={handleFileChange} 
-                        required={!project}
-                      />
-                      <p style={{ fontSize: '8px', color: '#94a3b8', marginTop: '0.3rem', textTransform: 'uppercase' }}>MAX IMAGE SIZE: 2MB</p>
+                      <label className="official-label">Starting Look</label>
+                      <input type="file" name="initialImage" className="form-input" accept="image/*" onChange={handleFileChange} required={!isEditing} />
                    </div>
                    <div className="form-group">
-                      <label className="official-label">Final Outcome of Application</label>
-                      <input 
-                        type="file" 
-                        name="finalImage" 
-                        className="form-input" 
-                        accept="image/*"
-                        onChange={handleFileChange} 
-                        required={!project}
-                      />
-                      <p style={{ fontSize: '8px', color: '#94a3b8', marginTop: '0.3rem', textTransform: 'uppercase' }}>MAX IMAGE SIZE: 2MB</p>
+                      <label className="official-label">Final Outcome</label>
+                      <input type="file" name="finalImage" className="form-input" accept="image/*" onChange={handleFileChange} required={!isEditing} />
                    </div>
                 </div>
 
                 <div style={{ display: 'flex', gap: '1rem', marginTop: '2.5rem', paddingTop: '2rem', borderTop: '1px solid #f8fafc' }}>
-                   <button type="submit" className="btn-portal" style={{ flex: 1, letterSpacing: '0.15em', fontWeight: '900', justifyContent: 'center' }} disabled={isSubmitting}>
-                      {isSubmitting ? 'SECURELY UPLOADING...' : 'SUBMIT YOUR PROJECT DETAILS'}
+                   <button type="submit" className="btn-portal" style={{ flex: 1, justifyContent: 'center' }} disabled={isSubmitting}>
+                      {isSubmitting ? 'UPLOADING...' : (isEditing ? 'UPDATE SUBMISSION' : 'SUBMIT PROJECT')}
                    </button>
-                   {isEditing && (
-                     <button type="button" onClick={() => setIsEditing(false)} className="btn-portal btn-secondary" style={{ width: 'auto' }}>
-                        Dismiss
-                     </button>
-                   )}
                 </div>
               </form>
           </motion.div>
-        ) : (
-          <div className="dossier-grid">
-             <div style={{ display: 'flex', flexDirection: 'column', gap: '2.5rem' }}>
-                <div className="dossier-card">
-                   <div className="dossier-header" style={{ marginBottom: '2.5rem' }}>
-                      <h3 className="section-title" style={{ fontSize: '1.25rem', display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-                         <FileText size={22} style={{ color: '#94a3b8' }} />
-                         Project Info
-                      </h3>
-                      <span className="dossier-id-box" style={{ fontSize: '10px' }}>Project ID: {project.projectNumber || 1}</span>
-                   </div>
+        )}
 
-                   <div className="grid-2" style={{ marginBottom: '3rem' }}>
-                      <div>
-                         <p className="official-label">Team Lead</p>
-                         <p className="official-value" style={{ fontSize: '1.5rem' }}>{project.teamLead}</p>
-                         <p style={{ fontSize: '12px', fontWeight: '800', color: '#e11d48', marginTop: '0.25rem' }}>REG NO: {project.registrationNumber} | BATCH: {project.batch}</p>
-                      </div>
-                      <div>
-                         <p className="official-label">Team Members</p>
-                         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem', marginTop: '0.75rem' }}>
-                             {project.members.map((m, i) => (
-                                <span key={i} className="status-badge" style={{ background: '#f8fafc', color: '#475569', border: '1px solid #e2e8f0', fontSize: '9px', padding: '0.5rem 1rem', fontWeight: '800', display: 'flex', flexDirection: 'column', alignItems: 'flex-start' }}>
-                                   <span style={{ color: '#0f172a' }}>{m.name?.toUpperCase()}</span>
-                                   <span style={{ fontSize: '7px', opacity: 0.6 }}>{m.registrationNumber} | {m.email}</span>
-                                </span>
-                             ))}
-                         </div>
-                      </div>
-                   </div>
+        {/* VIEW 3: PROJECT DETAILS & REVIEW */}
+        {view === 'details' && selectedProject && (
+          <motion.div 
+            key="details"
+            initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }}
+          >
+            <div className="header-flex" style={{ marginBottom: '2rem' }}>
+              <button onClick={() => setView('list')} className="link-text" style={{ fontSize: '10px', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                ← BACK TO DIRECTORY
+              </button>
+              {selectedProject.status !== 'Approved' && (
+                <button onClick={() => editProject(selectedProject)} className="btn-portal btn-secondary" style={{ padding: '0.5rem 1rem', fontSize: '10px' }}>
+                  <Edit3 size={12} /> EDIT SUBMISSION
+                </button>
+              )}
+            </div>
 
-                   <div style={{ paddingBottom: '2rem', borderBottom: '1px solid #f8fafc', marginBottom: '2.5rem' }}>
-                      <p className="official-label">Verification Links</p>
-                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '1.5rem', marginTop: '1rem' }}>
-                         <a href={project.githubLink} target="_blank" rel="noreferrer" className="link-text" style={{ fontSize: '10px', textTransform: 'uppercase', fontStyle: 'italic', display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-                            <div className="stat-icon-box" style={{ width: '32px', height: '32px' }}><Github size={14} /></div>
-                            Source Registry
-                         </a>
-                         {project.deploymentLink && (
-                           <a href={project.deploymentLink} target="_blank" rel="noreferrer" className="link-text" style={{ fontSize: '10px', textTransform: 'uppercase', fontStyle: 'italic', display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-                              <div className="stat-icon-box" style={{ width: '32px', height: '32px' }}><ShieldCheck size={14} /></div>
-                              Live Deployment
-                           </a>
-                         )}
-                         <a href={getFileUrl(project.reportData || project.reportUrl)} download={project.reportUrl} target="_blank" rel="noreferrer" className="link-text" style={{ fontSize: '10px', textTransform: 'uppercase', fontStyle: 'italic', display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-                            <div className="stat-icon-box" style={{ width: '32px', height: '32px' }}><FileText size={14} /></div>
-                            Project Report
-                         </a>
-                      </div>
-                   </div>
+            <div className="dossier-grid">
+               <div style={{ display: 'flex', flexDirection: 'column', gap: '2.5rem' }}>
+                  <div className="dossier-card">
+                     <div className="dossier-header" style={{ marginBottom: '2.5rem' }}>
+                        <h3 className="section-title" style={{ fontSize: '1.25rem', display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+                           <FileText size={22} style={{ color: '#94a3b8' }} />
+                           Project Info
+                        </h3>
+                        <span className="dossier-id-box">Project ID: {selectedProject.projectNumber || 1}</span>
+                     </div>
 
-                   <div className="grid-2">
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-                         <div className="artifact-box">
-                            <img src={getFileUrl(project.initialImageData || project.initialImageUrl)} alt="Baseline" />
-                            <div className="artifact-label">Starting Look</div>
-                         </div>
-                         <p style={{ textAlign: 'center', fontSize: '9px', fontWeight: '900', color: '#94a3b8', textTransform: 'uppercase' }}>Uploaded Image A</p>
-                      </div>
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-                         <div className="artifact-box">
-                            <img src={getFileUrl(project.finalImageData || project.finalImageUrl)} alt="Result" />
-                            <div className="artifact-label" style={{ background: '#e11d48' }}>Final Outcome</div>
-                         </div>
-                         <p style={{ textAlign: 'center', fontSize: '9px', fontWeight: '900', color: '#94a3b8', textTransform: 'uppercase' }}>Uploaded Image B</p>
-                      </div>
-                   </div>
-                </div>
-             </div>
-
-             <div style={{ display: 'flex', flexDirection: 'column', gap: '2rem' }}>
-                <div className="log-panel">
-                   <div style={{ position: 'absolute', top: '-10px', right: '-10px', opacity: 0.05 }}>
-                      <Activity size={120} />
-                   </div>
-                   
-                   <p className="official-label" style={{ color: 'rgba(255,255,255,0.5)', marginBottom: '0.5rem', fontStyle: 'italic' }}>Verification Log</p>
-                   <h3 className="log-title">
-                      {project.status === 'Approved' ? <ShieldCheck size={32} style={{ color: '#34d399' }} /> : <Clock size={32} style={{ color: '#fbbf24' }} />}
-                      {project.status === 'Approved' ? 'Validated' : project.status}
-                   </h3>
-                   
-                   <div className="merit-registry">
-                      <div className="feedback-box">
-                        {project.feedback || (project.status === 'Approved' ? "Review completed check below your results" : "Submission is under review takes time you will notified once completed")}
-                      </div>
-
-                      {project.status === 'Approved' && project.marks?.length > 0 && (
-                        <div style={{ marginTop: '2.5rem', paddingTop: '2.5rem', borderTop: '1px solid rgba(255,255,255,0.1)' }}>
-                           <p className="official-label" style={{ color: 'rgba(255,255,255,0.5)', marginBottom: '1.5rem' }}>Marks Awarded</p>
-                           <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
-                              {project.marks.map((m, idx) => (
-                                 <div key={idx} className="merit-row">
-                                    <div className="merit-info">
-                                       <span className="merit-name">{m.studentName}</span>
-                                       <span className="merit-score">{m.marks} / 10 Marks</span>
-                                    </div>
-                                    <div className="progress-track">
-                                       <motion.div initial={{ width: 0 }} animate={{ width: `${m.marks * 10}%` }} transition={{ duration: 1.5, ease: "easeOut" }} className="progress-fill" />
-                                    </div>
-                                 </div>
-                              ))}
+                     <div className="grid-2" style={{ marginBottom: '3rem' }}>
+                        <div>
+                           <p className="official-label">Team Lead</p>
+                           <p className="official-value" style={{ fontSize: '1.5rem' }}>{selectedProject.teamLead}</p>
+                           <p style={{ fontSize: '12px', fontWeight: '800', color: '#e11d48', marginTop: '0.25rem' }}>REG NO: {selectedProject.registrationNumber} | BATCH: {selectedProject.batch}</p>
+                        </div>
+                        <div>
+                           <p className="official-label">Team Members</p>
+                           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem', marginTop: '0.75rem' }}>
+                               {selectedProject.members?.map((m, i) => (
+                                  <span key={i} className="status-badge" style={{ background: '#f8fafc', color: '#475569', border: '1px solid #e2e8f0', fontSize: '9px', padding: '0.5rem 1rem', fontWeight: '800', display: 'flex', flexDirection: 'column' }}>
+                                     <span style={{ color: '#0f172a' }}>{m.name?.toUpperCase()}</span>
+                                     <span style={{ fontSize: '7px', opacity: 0.6 }}>{m.registrationNumber}</span>
+                                  </span>
+                               ))}
                            </div>
                         </div>
-                      )}
-                   </div>
-                </div>
-             </div>
-          </div>
+                     </div>
+
+                     <div style={{ paddingBottom: '2rem', borderBottom: '1px solid #f8fafc', marginBottom: '2.5rem' }}>
+                        <p className="official-label">Verification Links</p>
+                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '1.5rem', marginTop: '1rem' }}>
+                           <a href={selectedProject.githubLink} target="_blank" rel="noreferrer" className="link-text" style={{ fontSize: '10px', textTransform: 'uppercase', fontStyle: 'italic', display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+                              <div className="stat-icon-box" style={{ width: '32px', height: '32px' }}><Github size={14} /></div>
+                              Source Registry
+                           </a>
+                           {selectedProject.deploymentLink && (
+                             <a href={selectedProject.deploymentLink} target="_blank" rel="noreferrer" className="link-text" style={{ fontSize: '10px', textTransform: 'uppercase', fontStyle: 'italic', display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+                                <div className="stat-icon-box" style={{ width: '32px', height: '32px' }}><ShieldCheck size={14} /></div>
+                                Live Deployment
+                             </a>
+                           )}
+                           <a href={getFileUrl(selectedProject.reportData || selectedProject.reportUrl)} download target="_blank" rel="noreferrer" className="link-text" style={{ fontSize: '10px', textTransform: 'uppercase', fontStyle: 'italic', display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+                              <div className="stat-icon-box" style={{ width: '32px', height: '32px' }}><FileText size={14} /></div>
+                              Project Report
+                           </a>
+                        </div>
+                     </div>
+
+                     <div className="grid-2">
+                        <div className="artifact-box">
+                           <img src={getFileUrl(selectedProject.initialImageData || selectedProject.initialImageUrl)} alt="Baseline" />
+                           <div className="artifact-label">Starting Look</div>
+                        </div>
+                        <div className="artifact-box">
+                           <img src={getFileUrl(selectedProject.finalImageData || selectedProject.finalImageUrl)} alt="Result" />
+                           <div className="artifact-label" style={{ background: '#e11d48' }}>Final Outcome</div>
+                        </div>
+                     </div>
+                  </div>
+               </div>
+
+               <div style={{ display: 'flex', flexDirection: 'column', gap: '2rem' }}>
+                  <div className="log-panel">
+                     <p className="official-label" style={{ color: 'rgba(255,255,255,0.5)', marginBottom: '0.5rem' }}>Verification Log</p>
+                     <h3 className="log-title">
+                        {selectedProject.status === 'Approved' ? <ShieldCheck size={32} style={{ color: '#34d399' }} /> : <Clock size={32} style={{ color: '#fbbf24' }} />}
+                        {selectedProject.status === 'Approved' ? 'Validated' : selectedProject.status}
+                     </h3>
+                     
+                     <div className="merit-registry">
+                        <div className="feedback-box">
+                          {selectedProject.feedback || "Submission is under review. You will be notified once complete."}
+                        </div>
+
+                        {selectedProject.status === 'Approved' && selectedProject.marks?.length > 0 && (
+                          <div style={{ marginTop: '2.5rem', paddingTop: '2.5rem', borderTop: '1px solid rgba(255,255,255,0.1)' }}>
+                             <p className="official-label" style={{ color: 'rgba(255,255,255,0.5)', marginBottom: '1.5rem' }}>Marks Awarded</p>
+                             <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
+                                {selectedProject.marks.map((m, idx) => (
+                                   <div key={idx} className="merit-row">
+                                      <div className="merit-info">
+                                         <span className="merit-name">{m.studentName}</span>
+                                         <span className="merit-score">{m.marks} / 10 Marks</span>
+                                      </div>
+                                      <div className="progress-track">
+                                         <motion.div initial={{ width: 0 }} animate={{ width: `${m.marks * 10}%` }} transition={{ duration: 1.5 }} className="progress-fill" />
+                                      </div>
+                                   </div>
+                                ))}
+                             </div>
+                          </div>
+                        )}
+                     </div>
+                  </div>
+               </div>
+            </div>
+          </motion.div>
         )}
       </AnimatePresence>
 
       <AnimatePresence>
         {isSubmitting && (
           <motion.div 
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            style={{
-              position: 'fixed',
-              inset: 0,
-              background: 'rgba(15, 23, 42, 0.8)',
-              backdropFilter: 'blur(8px)',
-              WebkitBackdropFilter: 'blur(8px)',
-              zIndex: 9999,
-              display: 'flex',
-              flexDirection: 'column',
-              alignItems: 'center',
-              justifyContent: 'center',
-              color: 'white'
-            }}
+            initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+            style={{ position: 'fixed', inset: 0, background: 'rgba(15, 23, 42, 0.8)', backdropFilter: 'blur(8px)', zIndex: 9999, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', color: 'white' }}
           >
-            <div className="loader-ring" style={{ width: '64px', height: '64px', border: '4px solid rgba(255,255,255,0.1)', borderTopColor: '#e11d48' }}></div>
-            <motion.p 
-              initial={{ y: 10, opacity: 0 }}
-              animate={{ y: 0, opacity: 1 }}
-              transition={{ delay: 0.2 }}
-              style={{ marginTop: '1.5rem', fontWeight: '900', letterSpacing: '0.2em', fontSize: '12px', textTransform: 'uppercase' }}
-            >
-              Uploading Your Project Details...
-            </motion.p>
-            <p style={{ marginTop: '0.5rem', fontSize: '10px', opacity: 0.5, fontStyle: 'italic' }}>Please do not refresh the page during Uploading</p>
+            <div className="loader-ring" style={{ width: '64px', height: '64px', borderTopColor: '#e11d48' }}></div>
+            <p style={{ marginTop: '1.5rem', fontWeight: '900', letterSpacing: '0.2em', fontSize: '12px' }}>PROCESSING SECURE UPLOAD...</p>
           </motion.div>
         )}
       </AnimatePresence>
     </div>
   );
 };
-
-const Activity = ({ className, size }) => <svg className={className} width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>;
 
 export default StudentDashboard;

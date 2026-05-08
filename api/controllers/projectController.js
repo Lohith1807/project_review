@@ -3,6 +3,28 @@ import path from 'path';
 import ExcelJS from 'exceljs';
 import Project from '../models/Project.js';
 
+const normalizeBatch = (batch) => {
+  if (!batch) return '';
+  // Remove all spaces and normalize separators
+  const cleaned = batch.replace(/\s+/g, '').replace(/\//g, '-');
+  const parts = cleaned.split('-');
+  
+  if (parts.length === 2) {
+    let start = parts[0];
+    let end = parts[1];
+    
+    // Normalize start year (e.g., 24 -> 2024)
+    if (start.length === 2) start = '20' + start;
+    // Normalize end year (e.g., 2028 -> 28)
+    if (end.length === 4) end = end.substring(2);
+    
+    if (start.length === 4 && end.length === 2) {
+      return `${start}-${end}`;
+    }
+  }
+  return cleaned.toUpperCase(); // Fallback for single years or other formats
+};
+
 export const submitProject = async (req, res) => {
   try {
     const { teamLead, registrationNumber, members, githubLink, deploymentLink, deadline, batch } = req.body;
@@ -25,7 +47,7 @@ export const submitProject = async (req, res) => {
       submittedAt: new Date(),
       createdBy: req.user._id,
       deadline,
-      batch
+      batch: normalizeBatch(batch)
     });
 
     if (req.files) {
@@ -73,7 +95,7 @@ export const updateProject = async (req, res) => {
     if (members) project.members = JSON.parse(members);
     project.githubLink = githubLink || project.githubLink;
     project.deploymentLink = deploymentLink || project.deploymentLink;
-    if (batch) project.batch = batch;
+    if (batch) project.batch = normalizeBatch(batch);
 
     // Handle File Updates if provided (Local Storage + Base64)
     if (req.files) {
@@ -118,14 +140,14 @@ export const getProjects = async (req, res) => {
 
 export const getMyProject = async (req, res) => {
   try {
-    // Find project where user is creator OR user's email is in members list
-    const project = await Project.findOne({ 
+    // Find ALL projects where user is creator OR user's email is in members list
+    const projects = await Project.find({ 
       $or: [
         { createdBy: req.user._id },
         { 'members.email': req.user.email }
       ]
-    }).select('-initialImageData -finalImageData -reportData');
-    res.json(project);
+    }).select('-initialImageData -finalImageData -reportData').sort({ submittedAt: -1 });
+    res.json(projects);
   } catch (error) {
     res.status(500).json({ message: error.message });
   }
