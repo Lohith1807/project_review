@@ -202,11 +202,10 @@ const TeacherDashboard = () => {
               ))}
            </div>
 
-           <div className="filter-group" style={{ marginLeft: 'auto' }}>
-              <span style={{ fontSize: '10px', fontWeight: '800', color: '#94a3b8', marginRight: '0.5rem', textTransform: 'uppercase' }}>Batch:</span>
+           <div className="batch-filter-container" style={{ marginLeft: 'auto' }}>
+              <span className="batch-filter-label">Batch:</span>
               <select 
-                className="form-input" 
-                style={{ width: 'auto', padding: '0.25rem 2rem 0.25rem 0.75rem', height: '32px', fontSize: '11px' }}
+                className="batch-filter-select" 
                 value={batchFilter}
                 onChange={(e) => setBatchFilter(e.target.value)}
               >
