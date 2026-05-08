@@ -10,9 +10,16 @@ const LoginPage = () => {
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const [isLoading, setIsLoading] = useState(false);
-  const { login } = useContext(AuthContext);
+  const { login, user } = useContext(AuthContext);
   const navigate = useNavigate();
   const [showForgotModal, setShowForgotModal] = useState(false);
+
+  // Auto-redirect if already logged in
+  React.useEffect(() => {
+    if (user) {
+      navigate(user.role === 'teacher' ? '/teacher' : '/student');
+    }
+  }, [user, navigate]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();

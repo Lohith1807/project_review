@@ -11,8 +11,15 @@ const RegisterPage = () => {
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const [isLoading, setIsLoading] = useState(false);
-  const { register } = useContext(AuthContext);
+  const { register, user } = useContext(AuthContext);
   const navigate = useNavigate();
+
+  // Auto-redirect if already logged in
+  React.useEffect(() => {
+    if (user) {
+      navigate(user.role === 'teacher' ? '/teacher' : '/student');
+    }
+  }, [user, navigate]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();

@@ -4,8 +4,14 @@ import axios from 'axios';
 export const AuthContext = createContext();
 
 // Configure axios for API calls
-const API_BASE_URL = import.meta.env.VITE_API_URL || window.location.origin;
+export const API_BASE_URL = import.meta.env.VITE_API_URL || window.location.origin;
 axios.defaults.baseURL = API_BASE_URL;
+
+export const getFileUrl = (filename) => {
+  if (!filename) return '';
+  if (filename.startsWith('data:') || filename.startsWith('http')) return filename;
+  return `${API_BASE_URL}/api/uploads/${filename}`;
+};
 
 // Add request timeout and error handling
 // Increased timeout to 60s to allow for large file uploads (Base64 conversion is heavy)

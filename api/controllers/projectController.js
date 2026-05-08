@@ -105,7 +105,9 @@ export const updateProject = async (req, res) => {
 
 export const getProjects = async (req, res) => {
   try {
-    const projects = await Project.find().populate('createdBy', 'name email');
+    const projects = await Project.find()
+      .select('-initialImageData -finalImageData -reportData')
+      .populate('createdBy', 'name email');
     res.json(projects);
   } catch (error) {
     res.status(500).json({ message: error.message });
@@ -120,7 +122,7 @@ export const getMyProject = async (req, res) => {
         { createdBy: req.user._id },
         { 'members.email': req.user.email }
       ]
-    });
+    }).select('-initialImageData -finalImageData -reportData');
     res.json(project);
   } catch (error) {
     res.status(500).json({ message: error.message });
@@ -153,7 +155,9 @@ export const deleteProject = async (req, res) => {
 
 export const getProjectById = async (req, res) => {
   try {
-    const project = await Project.findById(req.params.id).populate('createdBy', 'name email');
+    const project = await Project.findById(req.params.id)
+      .select('-initialImageData -finalImageData -reportData')
+      .populate('createdBy', 'name email');
     res.json(project);
   } catch (error) {
     res.status(500).json({ message: error.message });

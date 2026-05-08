@@ -26,6 +26,27 @@ app.get('/api/health', (req, res) => {
   res.json({ status: 'ok', message: 'Backend is operational' });
 });
 
+// Self-ping to keep Render awake (every 14 minutes)
+const keepAlive = () => {
+  const url = process.env.BACKEND_URL;
+  if (url && url.includes('render.com')) {
+    const protocol = url.startsWith('https') ? import('https') : import('http');
+    setInterval(async () => {
+      try {
+        const lib = await protocol;
+        lib.get(`${url}/api/health`, (res) => {
+          if (res.statusCode === 200) console.log('💓 Keep-alive ping sent successfully');
+        }).on('error', (err) => {
+          console.error('💔 Keep-alive ping failed:', err.message);
+        });
+      } catch (err) {
+        console.error('💔 Keep-alive ping setup failed:', err.message);
+      }
+    }, 14 * 60 * 1000);
+  }
+};
+keepAlive();
+
 // Database connection - Only connect if MONGODB_URI is provided
 if (process.env.MONGODB_URI) {
   console.log('📡 Connecting to MongoDB...');

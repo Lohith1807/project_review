@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useContext } from 'react';
 import axios from 'axios';
-import { AuthContext } from '../context/AuthContext';
+import { AuthContext, getFileUrl } from '../context/AuthContext';
 import { motion, AnimatePresence } from 'framer-motion';
 import { 
   Send, Edit3, Github, FileText, Image as ImageIcon, Plus, 
@@ -326,7 +326,7 @@ const StudentDashboard = () => {
                               Live Deployment
                            </a>
                          )}
-                         <a href={project.reportData || project.reportUrl} download={project.reportUrl} target="_blank" rel="noreferrer" className="link-text" style={{ fontSize: '10px', textTransform: 'uppercase', fontStyle: 'italic', display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+                         <a href={getFileUrl(project.reportData || project.reportUrl)} download={project.reportUrl} target="_blank" rel="noreferrer" className="link-text" style={{ fontSize: '10px', textTransform: 'uppercase', fontStyle: 'italic', display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
                             <div className="stat-icon-box" style={{ width: '32px', height: '32px' }}><FileText size={14} /></div>
                             Project Report
                          </a>
@@ -336,14 +336,14 @@ const StudentDashboard = () => {
                    <div className="grid-2">
                       <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
                          <div className="artifact-box">
-                            <img src={project.initialImageData || project.initialImageUrl} alt="Baseline" />
+                            <img src={getFileUrl(project.initialImageData || project.initialImageUrl)} alt="Baseline" />
                             <div className="artifact-label">Starting Look</div>
                          </div>
                          <p style={{ textAlign: 'center', fontSize: '9px', fontWeight: '900', color: '#94a3b8', textTransform: 'uppercase' }}>Uploaded Image A</p>
                       </div>
                       <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
                          <div className="artifact-box">
-                            <img src={project.finalImageData || project.finalImageUrl} alt="Result" />
+                            <img src={getFileUrl(project.finalImageData || project.finalImageUrl)} alt="Result" />
                             <div className="artifact-label" style={{ background: '#e11d48' }}>Final Outcome</div>
                          </div>
                          <p style={{ textAlign: 'center', fontSize: '9px', fontWeight: '900', color: '#94a3b8', textTransform: 'uppercase' }}>Uploaded Image B</p>
