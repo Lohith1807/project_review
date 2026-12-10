@@ -1,24 +1,58 @@
 import apiClient from './apiClient';
-import { triggerBlobDownload } from '../utils/fileHelpers';
+import {
+  extractFilenameFromDisposition,
+  pickExcelSaveHandle,
+  triggerBlobDownload,
+  writeBlobToFileHandle
+} from '../utils/fileHelpers';
 
-async function downloadExcelEndpoint(endpoint, fallbackFilename) {
-  const response = await apiClient.get(endpoint, { responseType: 'blob' });
+async function parseErrorBlobMessage(blob) {
+  if (!(blob instanceof Blob)) return null;
+  try {
+    const text = await blob.text();
+    const parsed = JSON.parse(text);
+    return parsed?.message || parsed?.error || null;
+  } catch {
+    return null;
+  }
+}
 
-  if (response.data && response.data.size < 150) {
-    try {
-      const text = await response.data.text();
-      const parsed = JSON.parse(text);
-      if (parsed?.message) {
-        throw new Error(parsed.message);
-      }
-    } catch (err) {
-      if (err instanceof Error && !(err instanceof SyntaxError)) {
-        throw err;
-      }
+async function downloadExcelEndpoint(endpoint, suggestedFilename) {
+  // Prompt save path immediately while user click gesture is active
+  const { handle, cancelled } = await pickExcelSaveHandle(suggestedFilename);
+  if (cancelled) return { cancelled: true };
+
+  let response;
+  try {
+    response = await apiClient.get(endpoint, { responseType: 'blob' });
+  } catch (err) {
+    if (handle) {
+      await handle.remove?.().catch(() => {});
     }
+    const blobMsg = await parseErrorBlobMessage(err?.response?.data);
+    throw new Error(blobMsg || err?.message || 'Failed to download Excel report');
   }
 
-  triggerBlobDownload(response.data, fallbackFilename);
+  const contentType = response.headers?.['content-type'] || '';
+  if (contentType.includes('application/json') || !(response.data instanceof Blob) || response.data.size === 0) {
+    if (handle) {
+      await handle.remove?.().catch(() => {});
+    }
+    const blobMsg = await parseErrorBlobMessage(response.data);
+    throw new Error(blobMsg || 'Received invalid Excel response from server');
+  }
+
+  if (handle) {
+    await writeBlobToFileHandle(handle, response.data);
+    return { cancelled: false };
+  }
+
+  const resolvedFilename = extractFilenameFromDisposition(
+    response.headers?.['content-disposition'],
+    suggestedFilename
+  );
+  triggerBlobDownload(response.data, resolvedFilename);
+  return { cancelled: false };
 }
 
 export const projectService = {
@@ -69,16 +103,16 @@ export const projectService = {
 
   async exportProjectExcel(id, projectNumber = 1) {
     const timestamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19).replace('T', '_');
-    const filename = `Project_Review_PROJ-${projectNumber}_${timestamp}.xlsx`;
-    await downloadExcelEndpoint(`/api/projects/export-excel/${id}`, filename);
+    const filename = `Team_${projectNumber}_Project_Review_${timestamp}.xlsx`;
+    return downloadExcelEndpoint(`/api/projects/export-excel/${id}`, filename);
   },
 
   async exportAllProjectsExcel() {
     const date = new Date();
     const pad = (n) => n.toString().padStart(2, '0');
     const timestamp = `${date.getFullYear()}${pad(date.getMonth() + 1)}${pad(date.getDate())}_${pad(date.getHours())}${pad(date.getMinutes())}${pad(date.getSeconds())}`;
-    const filename = `Project_Review_Registry_${timestamp}.xlsx`;
-    await downloadExcelEndpoint('/api/projects/export-all', filename);
+    const filename = `All_Teams_Project_Review_${timestamp}.xlsx`;
+    return downloadExcelEndpoint('/api/projects/export-all', filename);
   }
 };
 

@@ -33,6 +33,58 @@ export function buildProjectFormData(formData, files) {
   return data;
 }
 
+export async function pickExcelSaveHandle(suggestedFilename) {
+  if (typeof window === 'undefined' || typeof window.showSaveFilePicker !== 'function' || !window.isSecureContext) {
+    return { handle: null, cancelled: false };
+  }
+
+  try {
+    const handle = await window.showSaveFilePicker({
+      suggestedName: suggestedFilename,
+      types: [
+        {
+          description: 'Excel Workbook',
+          accept: {
+            'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': ['.xlsx']
+          }
+        }
+      ]
+    });
+    return { handle, cancelled: false };
+  } catch (err) {
+    if (err?.name === 'AbortError') {
+      return { handle: null, cancelled: true };
+    }
+    return { handle: null, cancelled: false };
+  }
+}
+
+export async function writeBlobToFileHandle(fileHandle, blob) {
+  const writable = await fileHandle.createWritable();
+  try {
+    await writable.write(blob);
+    await writable.close();
+  } catch (err) {
+    try {
+      await writable.abort();
+    } catch {
+      // Ignore abort errors
+    }
+    throw err;
+  }
+}
+
+export function extractFilenameFromDisposition(dispositionHeader, fallbackFilename) {
+  if (!dispositionHeader) return fallbackFilename;
+  const match = /filename\*?=(?:UTF-8''|")?([^";]+)"?/i.exec(dispositionHeader);
+  if (!match?.[1]) return fallbackFilename;
+  try {
+    return decodeURIComponent(match[1].trim());
+  } catch {
+    return match[1].trim();
+  }
+}
+
 export function triggerBlobDownload(blob, filename) {
   const url = window.URL.createObjectURL(blob);
   const link = document.createElement('a');
@@ -41,5 +93,5 @@ export function triggerBlobDownload(blob, filename) {
   document.body.appendChild(link);
   link.click();
   document.body.removeChild(link);
-  window.URL.revokeObjectURL(url);
+  setTimeout(() => window.URL.revokeObjectURL(url), 1000);
 }

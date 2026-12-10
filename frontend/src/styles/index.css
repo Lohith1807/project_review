@@ -755,6 +755,22 @@ body {
   font-size: 13px;
 }
 
+.project-meta-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 0.75rem;
+  font-size: 12px;
+  font-weight: 800;
+  color: #e11d48;
+  margin-top: 0.35rem;
+}
+
+.project-meta-row span {
+  display: inline-flex;
+  align-items: center;
+}
+
 .grid-2 {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -1035,6 +1051,16 @@ body {
     touch-action: manipulation;
   }
 
+  .auth-layout {
+    padding: 3.75rem 1rem 1.5rem;
+    align-items: flex-start;
+  }
+
+  .theme-toggle-floating {
+    top: 0.9rem;
+    right: 1rem;
+  }
+
   .header-main {
     display: flex !important;
     flex-direction: column !important;
@@ -1082,7 +1108,7 @@ body {
   }
 
   .main-wrapper {
-    padding: 4.5rem 1rem 2rem !important;
+    padding: 2rem 1rem 2rem !important;
   }
 
   /* Teacher Dashboard Mobile Adjustments */
@@ -1105,9 +1131,33 @@ body {
   }
 
   .stats-grid {
-    grid-template-columns: 1fr !important;
-    gap: 1.25rem !important;
-    margin-bottom: 2rem !important;
+    grid-template-columns: repeat(2, 1fr) !important;
+    gap: 0.75rem !important;
+    margin-bottom: 1.5rem !important;
+  }
+
+  .stats-grid .stat-card {
+    flex-direction: column !important;
+    align-items: flex-start !important;
+    justify-content: space-between !important;
+    padding: 0.9rem !important;
+    gap: 0.65rem !important;
+    min-height: 112px !important;
+  }
+
+  .stats-grid .stat-icon-box {
+    width: 2.25rem !important;
+    height: 2.25rem !important;
+    border-radius: 10px !important;
+  }
+
+  .stats-grid .stat-label {
+    font-size: 9px !important;
+    line-height: 1.25 !important;
+  }
+
+  .stats-grid .stat-value {
+    font-size: 1.4rem !important;
   }
 
   .registry-header {
@@ -1178,18 +1228,68 @@ body {
   }
 
   /* Project Review Page Adjustments */
+  .project-details-header {
+    align-items: flex-start !important;
+    gap: 0.65rem !important;
+    padding-bottom: 1rem !important;
+    margin-bottom: 1.25rem !important;
+  }
+
+  .project-details-title-group {
+    align-items: flex-start !important;
+    gap: 0.75rem !important;
+    min-width: 0;
+  }
+
+  .project-back-btn {
+    margin-top: 2px;
+    flex-shrink: 0;
+  }
+
+  .project-details-actions {
+    flex-shrink: 0;
+    align-items: flex-start !important;
+  }
+
+  .project-details-actions .btn-portal.btn-secondary {
+    height: 32px !important;
+    padding: 0 0.7rem !important;
+    font-size: 8.5px !important;
+    white-space: nowrap !important;
+    flex-grow: 0 !important;
+  }
+
+  .project-meta-row {
+    font-size: 11px !important;
+    gap: 0.25rem 0.65rem !important;
+  }
+
+  .col-main,
+  .col-side {
+    min-width: 0 !important;
+    width: 100% !important;
+  }
+
   .header-border {
     padding-bottom: 1rem !important;
-    margin-bottom: 1.5rem !important;
+    margin-bottom: 1.25rem !important;
   }
 
   .dossier-card {
+    width: 100% !important;
     padding: 1.25rem !important;
     margin-bottom: 1rem !important;
+    overflow: hidden !important;
+  }
+
+  .dossier-header {
+    margin-bottom: 1.25rem !important;
+    padding-bottom: 1rem !important;
   }
 
   .grid-2 {
-    gap: 1rem !important;
+    grid-template-columns: minmax(0, 1fr) !important;
+    gap: 1.25rem !important;
   }
 
   .grid-2>.dossier-card {
@@ -1253,11 +1353,11 @@ body {
 
   /* Compact Marks Review for Mobile - Slim Container */
   .review-engine {
-    padding: 0.75rem 1rem !important;
-    width: 95% !important;
-    max-width: 340px !important;
+    padding: 1.1rem 1.25rem !important;
+    width: 100% !important;
+    max-width: 100% !important;
     margin-left: 0 !important;
-    margin-right: auto !important;
+    margin-right: 0 !important;
     text-align: left !important;
     border-radius: 8px !important;
   }

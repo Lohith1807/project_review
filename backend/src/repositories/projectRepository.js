@@ -29,7 +29,10 @@ export const projectRepository = {
   },
 
   async findByIdWithCreator(id) {
-    return Project.findById(id).populate('createdBy', 'name email');
+    return Project.findById(id)
+      .select(BLOB_EXCLUDE_PROJECTION)
+      .populate('createdBy', 'name email')
+      .lean();
   },
 
   async findAllWithoutBlobs() {
@@ -40,8 +43,10 @@ export const projectRepository = {
 
   async findAllWithCreatorSorted() {
     return Project.find()
+      .select(BLOB_EXCLUDE_PROJECTION)
       .populate('createdBy', 'name email')
-      .sort({ projectNumber: 1 });
+      .sort({ projectNumber: 1 })
+      .lean();
   },
 
   async findByMemberOrCreator(userId, userEmail) {

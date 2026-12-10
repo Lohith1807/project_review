@@ -102,9 +102,11 @@ export const projectController = {
     try {
       const projectId = validateObjectId(req.params.id, 'project ID');
       const { buffer, filename } = await excelExportService.generateSingleProjectReport(projectId, req.user);
+      const payload = Buffer.from(buffer);
       res.setHeader('Content-Type', EXCEL_MIME);
       res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
-      return res.status(200).send(buffer);
+      res.setHeader('Content-Length', payload.length);
+      return res.status(200).send(payload);
     } catch (error) {
       return next(error);
     }
@@ -113,9 +115,11 @@ export const projectController = {
   async exportAllExcel(_req, res, next) {
     try {
       const { buffer, filename } = await excelExportService.generateAllProjectsReport();
+      const payload = Buffer.from(buffer);
       res.setHeader('Content-Type', EXCEL_MIME);
       res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
-      return res.status(200).send(buffer);
+      res.setHeader('Content-Length', payload.length);
+      return res.status(200).send(payload);
     } catch (error) {
       return next(error);
     }

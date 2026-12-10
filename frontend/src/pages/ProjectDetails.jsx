@@ -23,6 +23,7 @@ const ProjectDetails = () => {
   const [project, setProject] = useState(null);
   const [loading, setLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
+  const [isExporting, setIsExporting] = useState(false);
   const [isEditingReview, setIsEditingReview] = useState(searchParams.get('edit') === '1');
 
   const [feedback, setFeedback] = useState('');
@@ -96,6 +97,8 @@ const ProjectDetails = () => {
   };
 
   const handleExportExcel = async () => {
+    if (isExporting) return;
+    setIsExporting(true);
     try {
       await projectService.exportProjectExcel(id, project.projectNumber || 1);
     } catch (err) {
@@ -105,6 +108,8 @@ const ProjectDetails = () => {
         message: err.message ? `Export failed: ${err.message}` : 'Failed to generate Excel report. Please check server connection.',
         variant: 'error'
       });
+    } finally {
+      setIsExporting(false);
     }
   };
 
@@ -114,9 +119,9 @@ const ProjectDetails = () => {
 
   return (
     <div className="main-wrapper" style={{ paddingTop: '2.5rem', paddingBottom: '2.5rem' }}>
-      <div className="header-flex header-border">
-        <div style={{ display: 'flex', alignItems: 'center', gap: '1.5rem' }}>
-          <Link to="/dashboard" className="btn-portal btn-secondary" style={{ width: '40px', height: '40px', padding: 0, justifyContent: 'center' }}>
+      <div className="header-flex header-border project-details-header">
+        <div className="project-details-title-group" style={{ display: 'flex', alignItems: 'center', gap: '1.5rem' }}>
+          <Link to="/dashboard" className="btn-portal btn-secondary project-back-btn" style={{ width: '40px', height: '40px', padding: 0, justifyContent: 'center' }}>
             <ChevronLeft size={20} />
           </Link>
           <div>
@@ -129,16 +134,17 @@ const ProjectDetails = () => {
             </div>
           </div>
         </div>
-        <div style={{ display: 'flex', gap: '0.75rem', alignItems: 'center' }}>
+        <div className="project-details-actions" style={{ display: 'flex', gap: '0.75rem', alignItems: 'center' }}>
           {(isTeacher || project.status === 'Approved') && (
             <button
               onClick={handleExportExcel}
+              disabled={isExporting}
               className="btn-portal btn-secondary"
               style={{ padding: '0.5rem 1rem', fontSize: '10px', height: 'fit-content', textTransform: 'uppercase', fontWeight: 900, letterSpacing: '0.1em' }}
             >
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
                 <FileDown size={14} />
-                <span>Export Report</span>
+                <span>{isExporting ? 'Exporting...' : 'Export Report'}</span>
               </div>
             </button>
           )}
@@ -170,9 +176,12 @@ const ProjectDetails = () => {
                 <div>
                   <p className="official-label">Team Representation</p>
                   <p className="official-value" style={{ fontSize: '1.5rem' }}>{project.teamLead} <span style={{ fontSize: '10px', color: '#94a3b8', fontWeight: '700', marginLeft: '0.5rem' }}>(Lead)</span></p>
-                  <p style={{ fontSize: '12px', fontWeight: '800', color: '#e11d48', marginTop: '0.25rem' }}>
-                    REG NO: {project.registrationNumber}{project.batch ? ` | BATCH: ${project.batch}` : ''}{project.department ? ` | DEPT: ${project.department}` : ''}{getProjectSections(project).length > 0 ? ` | SEC: ${getProjectSections(project).join(', ')}` : ''}
-                  </p>
+                  <div className="project-meta-row">
+                    <span>REG NO: {project.registrationNumber}</span>
+                    {project.batch && <span>BATCH: {project.batch}</span>}
+                    {project.department && <span>DEPT: {project.department}</span>}
+                    {getProjectSections(project).length > 0 && <span>SEC: {getProjectSections(project).join(', ')}</span>}
+                  </div>
                 </div>
                 <div>
                   <p className="official-label">Team Members</p>
