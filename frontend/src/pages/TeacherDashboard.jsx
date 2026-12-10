@@ -309,7 +309,7 @@ const TeacherDashboard = () => {
       <div className="registry-pane">
         <div className="registry-header">
           <div className="registry-search-box">
-            <Search size={14} style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)', color: '#94a3b8' }} />
+            <Search size={14} style={{ position: 'absolute', left: '11px', top: '50%', transform: 'translateY(-50%)', color: '#94a3b8', pointerEvents: 'none' }} />
             <input
               type="text"
               placeholder="Search Lead..."

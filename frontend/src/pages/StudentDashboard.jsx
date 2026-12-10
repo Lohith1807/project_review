@@ -8,12 +8,13 @@ import useAuth from '../hooks/useAuth';
 import useDialog from '../hooks/useDialog';
 import useBodyScrollLock from '../hooks/useBodyScrollLock';
 import { ArtifactImage, DashboardSkeleton, ProjectReviewSkeleton } from '../components/Skeleton';
+import ImageLightbox from '../components/ImageLightbox';
 import CustomSelect from '../components/CustomSelect';
 import Pagination from '../components/Pagination';
 import { getFileUrl } from '../services/apiClient';
 import projectService from '../services/projectService';
 import { buildProjectFormData, validateProjectUploadFile } from '../utils/fileHelpers';
-import { formatDateGB, getStatusBadgeClass, DEPARTMENT_ORDER, sortDepartments, deriveSectionFromRegNo, getProjectSections } from '../utils/formatters';
+import { formatDateGB, getStatusBadgeClass, DEPARTMENT_ORDER, sortDepartments, deriveSectionFromRegNo, getProjectSections, getReviewFeedbackDisplay } from '../utils/formatters';
 
 const PAGE_SIZE = 20;
 
@@ -27,6 +28,7 @@ const StudentDashboard = () => {
   const [view, setView] = useState('list');
   const [isEditing, setIsEditing] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [previewImage, setPreviewImage] = useState(null);
   const [currentPage, setCurrentPage] = useState(1);
   const [availableDepartments, setAvailableDepartments] = useState([]);
   const [showDeptSuggestions, setShowDeptSuggestions] = useState(false);
@@ -401,9 +403,12 @@ const StudentDashboard = () => {
                     <div>
                       <p className="official-label">Team Lead</p>
                       <p className="official-value" style={{ fontSize: '1.5rem' }}>{selectedProject.teamLead}</p>
-                      <p style={{ fontSize: '12px', fontWeight: '800', color: '#e11d48', marginTop: '0.25rem' }}>
-                        REG NO: {selectedProject.registrationNumber} | BATCH: {selectedProject.batch}{selectedProject.department ? ` | DEPT: ${selectedProject.department}` : ''}{getProjectSections(selectedProject).length > 0 ? ` | SEC: ${getProjectSections(selectedProject).join(', ')}` : ''}
-                      </p>
+                      <div className="project-meta-row">
+                        <span>REG NO: {selectedProject.registrationNumber}</span>
+                        {selectedProject.batch && <span>BATCH: {selectedProject.batch}</span>}
+                        {selectedProject.department && <span>DEPT: {selectedProject.department}</span>}
+                        {getProjectSections(selectedProject).length > 0 && <span>SEC: {getProjectSections(selectedProject).join(', ')}</span>}
+                      </div>
                     </div>
                     <div>
                       <p className="official-label">Team Members</p>
@@ -438,14 +443,39 @@ const StudentDashboard = () => {
                     </div>
                   </div>
 
-                  <div className="grid-2">
-                    <div className="artifact-box">
-                      <ArtifactImage src={getFileUrl(selectedProject.initialImageData || selectedProject.initialImageUrl)} alt="Baseline" />
-                      <div className="artifact-label">Starting Look</div>
-                    </div>
-                    <div className="artifact-box">
-                      <ArtifactImage src={getFileUrl(selectedProject.finalImageData || selectedProject.finalImageUrl)} alt="Result" />
-                      <div className="artifact-label" style={{ background: '#e11d48' }}>Final Outcome</div>
+                  <div>
+                    <p className="official-label">Images Uploaded</p>
+                    <div className="grid-2" style={{ marginTop: '0.75rem' }}>
+                      <div
+                        className="artifact-box artifact-box-clickable"
+                        role="button"
+                        tabIndex={0}
+                        onClick={() => setPreviewImage({ src: getFileUrl(selectedProject.initialImageData || selectedProject.initialImageUrl), title: 'Output 1' })}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            setPreviewImage({ src: getFileUrl(selectedProject.initialImageData || selectedProject.initialImageUrl), title: 'Output 1' });
+                          }
+                        }}
+                      >
+                        <ArtifactImage src={getFileUrl(selectedProject.initialImageData || selectedProject.initialImageUrl)} alt="Output 1" />
+                        <div className="artifact-label">Output 1</div>
+                      </div>
+                      <div
+                        className="artifact-box artifact-box-clickable"
+                        role="button"
+                        tabIndex={0}
+                        onClick={() => setPreviewImage({ src: getFileUrl(selectedProject.finalImageData || selectedProject.finalImageUrl), title: 'Output 2' })}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            setPreviewImage({ src: getFileUrl(selectedProject.finalImageData || selectedProject.finalImageUrl), title: 'Output 2' });
+                          }
+                        }}
+                      >
+                        <ArtifactImage src={getFileUrl(selectedProject.finalImageData || selectedProject.finalImageUrl)} alt="Output 2" />
+                        <div className="artifact-label" style={{ background: '#e11d48' }}>Output 2</div>
+                      </div>
                     </div>
                   </div>
                 </div>
@@ -461,7 +491,7 @@ const StudentDashboard = () => {
 
                   <div className="merit-registry">
                     <div className="feedback-box">
-                      {selectedProject.feedback || 'Submission is under review. You will be notified once complete.'}
+                      {getReviewFeedbackDisplay(selectedProject)}
                     </div>
 
                     {selectedProject.status === 'Approved' && selectedProject.marks?.length > 0 && (
@@ -653,11 +683,11 @@ const StudentDashboard = () => {
 
                 <div className="grid-2">
                   <div className="form-group">
-                    <label className="official-label">Starting Look</label>
+                    <label className="official-label">Output 1</label>
                     <input type="file" name="initialImage" className="form-input" accept="image/*" onChange={handleFileChange} required={!isEditing} />
                   </div>
                   <div className="form-group">
-                    <label className="official-label">Final Outcome</label>
+                    <label className="official-label">Output 2</label>
                     <input type="file" name="finalImage" className="form-input" accept="image/*" onChange={handleFileChange} required={!isEditing} />
                   </div>
                 </div>
@@ -684,6 +714,8 @@ const StudentDashboard = () => {
           </motion.div>
         )}
       </AnimatePresence>
+
+      <ImageLightbox image={previewImage} onClose={() => setPreviewImage(null)} />
     </div>
   );
 };
