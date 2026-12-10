@@ -70,3 +70,15 @@ export function getStatusBadgeClass(status) {
   if (status === 'Needs Improvement') return 'status-needs';
   return 'status-pending';
 }
+
+export function getReviewFeedbackDisplay(project) {
+  const feedback = String(project?.feedback || '').trim();
+  if (feedback) return feedback;
+  if (project?.status === 'Approved') {
+    return 'Review completed. Check your marks awarded below.';
+  }
+  if (project?.status === 'Needs Improvement') {
+    return 'Revisions requested. Please review and update your submission.';
+  }
+  return 'Submission is under review. You will be notified once complete.';
+}

@@ -9,9 +9,10 @@ import {
 import useAuth from '../hooks/useAuth';
 import useDialog from '../hooks/useDialog';
 import { ArtifactImage, ProjectReviewSkeleton } from '../components/Skeleton';
+import ImageLightbox from '../components/ImageLightbox';
 import { getFileUrl } from '../services/apiClient';
 import projectService from '../services/projectService';
-import { formatDateGB, formatTime12h, getProjectSections, getStatusBadgeClass } from '../utils/formatters';
+import { formatDateGB, formatTime12h, getProjectSections, getReviewFeedbackDisplay, getStatusBadgeClass } from '../utils/formatters';
 
 const ProjectDetails = () => {
   const { id } = useParams();
@@ -28,6 +29,7 @@ const ProjectDetails = () => {
 
   const [feedback, setFeedback] = useState('');
   const [marks, setMarks] = useState([]);
+  const [previewImage, setPreviewImage] = useState(null);
 
   useEffect(() => {
     if (searchParams.get('edit') === '1') {
@@ -154,92 +156,125 @@ const ProjectDetails = () => {
         </div>
       </div>
 
-      <div className="registry-grid">
-        <div className="col-main" style={{ display: 'flex', flexDirection: 'column', gap: '2.5rem' }}>
+      <div className="dossier-grid">
+        <div className="col-main" style={{ display: 'flex', flexDirection: 'column', gap: '2rem', minWidth: 0 }}>
           <div className="dossier-card">
-            <div className="dossier-header">
+            <div className="dossier-header" style={{ flexWrap: 'wrap', gap: '0.75rem' }}>
               <h3 className="section-title" style={{ fontSize: '1.25rem', display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
                 <Terminal size={22} style={{ color: '#94a3b8' }} />
-                Team Project Evaluation
+                Project Info
               </h3>
+              <span className="dossier-id-box">Team ID: {project.projectNumber || 1}</span>
             </div>
 
-            <div className="grid-2" style={{ marginBottom: '3rem' }}>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '2rem' }}>
-                <div style={{ marginBottom: '-1rem' }}>
-                  <p className="official-label">submitted date and time :</p>
-                  <p style={{ fontSize: '11px', fontWeight: '800', color: 'var(--text-title)' }}>
-                    {formatDateGB(project.submittedAt)} | {formatTime12h(project.submittedAt)}
-                  </p>
-                </div>
+            <div className="inner-detail-card" style={{ marginBottom: '1.5rem' }}>
+              <p className="official-label" style={{ marginBottom: '0.25rem' }}>Submitted Date and Time</p>
+              <p style={{ fontSize: '12px', fontWeight: '800', color: 'var(--text-title)' }}>
+                {formatDateGB(project.submittedAt)} | {formatTime12h(project.submittedAt)}
+              </p>
+            </div>
 
-                <div>
-                  <p className="official-label">Team Representation</p>
-                  <p className="official-value" style={{ fontSize: '1.5rem' }}>{project.teamLead} <span style={{ fontSize: '10px', color: '#94a3b8', fontWeight: '700', marginLeft: '0.5rem' }}>(Lead)</span></p>
-                  <div className="project-meta-row">
-                    <span>REG NO: {project.registrationNumber}</span>
-                    {project.batch && <span>BATCH: {project.batch}</span>}
-                    {project.department && <span>DEPT: {project.department}</span>}
-                    {getProjectSections(project).length > 0 && <span>SEC: {getProjectSections(project).join(', ')}</span>}
-                  </div>
+            <div className="grid-2" style={{ marginBottom: '2rem' }}>
+              <div className="inner-detail-card">
+                <p className="official-label">Team Lead</p>
+                <p className="official-value" style={{ fontSize: '1.35rem', borderBottom: 'none', paddingBottom: 0 }}>
+                  {project.teamLead} <span style={{ fontSize: '10px', color: '#94a3b8', fontWeight: '700', marginLeft: '0.35rem' }}>(Lead)</span>
+                </p>
+                <div className="project-meta-row">
+                  <span>REG NO: {project.registrationNumber}</span>
+                  {project.batch && <span>BATCH: {project.batch}</span>}
+                  {project.department && <span>DEPT: {project.department}</span>}
+                  {getProjectSections(project).length > 0 && <span>SEC: {getProjectSections(project).join(', ')}</span>}
                 </div>
-                <div>
-                  <p className="official-label">Team Members</p>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem', marginTop: '0.75rem' }}>
-                    {project.members.map((m, i) => (
-                      <div key={i} className="status-badge" style={{ background: 'var(--bg-subtle)', color: 'var(--text-body)', border: '1px solid var(--border-dark)', fontSize: '9px', padding: '0.75rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                        <span style={{ fontWeight: '800' }}>{m.name?.toUpperCase()}</span>
-                        <span style={{ color: '#e11d48', fontWeight: '900', borderLeft: '1px solid var(--border-dark)', paddingLeft: '0.75rem' }}>{m.registrationNumber}</span>
-                      </div>
-                    ))}
-                  </div>
+              </div>
+
+              <div className="inner-detail-card">
+                <p className="official-label">Team Members</p>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem', marginTop: '0.5rem' }}>
+                  {project.members.map((m, i) => (
+                    <div
+                      key={i}
+                      className="status-badge"
+                      style={{
+                        background: 'var(--bg-card)',
+                        color: 'var(--text-body)',
+                        border: '1px solid var(--border-dark)',
+                        fontSize: '9px',
+                        padding: '0.55rem 0.85rem',
+                        fontWeight: '800',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        gap: '0.15rem',
+                        maxWidth: '100%'
+                      }}
+                    >
+                      <span style={{ color: 'var(--text-title)', wordBreak: 'break-word' }}>{m.name?.toUpperCase()}</span>
+                      <span style={{ fontSize: '8px', color: '#e11d48', fontWeight: '900' }}>{m.registrationNumber}</span>
+                    </div>
+                  ))}
                 </div>
               </div>
             </div>
 
-            <div style={{ paddingBottom: '2rem', borderBottom: '1px solid var(--border)', marginBottom: '2.5rem' }}>
+            <div className="inner-detail-card" style={{ marginBottom: '2rem' }}>
               <p className="official-label">Verification Links</p>
               <div className="verification-links-container">
                 <a href={project.githubLink} target="_blank" rel="noreferrer" className="link-text" style={{ fontSize: '10px', textTransform: 'uppercase', fontStyle: 'italic', display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-                  <div className="stat-icon-box" style={{ width: '32px', height: '32px' }}><Github size={14} /></div>
-                  GitHub Repository <ArrowUpRight size={14} />
+                  <div className="stat-icon-box" style={{ width: '32px', height: '32px', flexShrink: 0 }}><Github size={14} /></div>
+                  <span>GitHub Repository</span> <ArrowUpRight size={14} />
                 </a>
                 {project.deploymentLink && (
                   <a href={project.deploymentLink} target="_blank" rel="noreferrer" className="link-text" style={{ fontSize: '10px', textTransform: 'uppercase', fontStyle: 'italic', display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-                    <div className="stat-icon-box" style={{ width: '32px', height: '32px' }}><ShieldCheck size={14} /></div>
-                    Live Deployment <ArrowUpRight size={14} />
+                    <div className="stat-icon-box" style={{ width: '32px', height: '32px', flexShrink: 0 }}><ShieldCheck size={14} /></div>
+                    <span>Live Deployment</span> <ArrowUpRight size={14} />
                   </a>
                 )}
                 <a href={getFileUrl(project.reportData || project.reportUrl)} download={project.reportUrl} target="_blank" rel="noreferrer" className="link-text" style={{ fontSize: '10px', textTransform: 'uppercase', fontStyle: 'italic', display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-                  <div className="stat-icon-box" style={{ width: '32px', height: '32px' }}><FileText size={14} /></div>
-                  Project Report <ArrowUpRight size={14} />
+                  <div className="stat-icon-box" style={{ width: '32px', height: '32px', flexShrink: 0 }}><FileText size={14} /></div>
+                  <span>Project Report</span> <ArrowUpRight size={14} />
                 </a>
               </div>
             </div>
 
-            <div style={{ paddingTop: '1rem' }}>
-              <p className="official-label">IMAGES UPLOADED:</p>
-              <div className="artifact-grid">
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-                  <div className="artifact-box">
-                    <ArtifactImage src={getFileUrl(project.initialImageData || project.initialImageUrl)} alt="Baseline" />
-                    <div className="artifact-label" style={{ background: 'rgba(255,255,255,0.9)', color: '#1e293b' }}>Starting Look</div>
-                  </div>
-                  <p style={{ textAlign: 'center', fontSize: '9px', fontWeight: '900', color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.4em', opacity: 0.4 }}>Artifact Verification Cluster A</p>
+            <div>
+              <p className="official-label">Images Uploaded</p>
+              <div className="grid-2" style={{ marginTop: '0.75rem' }}>
+                <div
+                  className="artifact-box artifact-box-clickable"
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => setPreviewImage({ src: getFileUrl(project.initialImageData || project.initialImageUrl), title: 'Output 1' })}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      setPreviewImage({ src: getFileUrl(project.initialImageData || project.initialImageUrl), title: 'Output 1' });
+                    }
+                  }}
+                >
+                  <ArtifactImage src={getFileUrl(project.initialImageData || project.initialImageUrl)} alt="Output 1" />
+                  <div className="artifact-label" style={{ background: 'rgba(255,255,255,0.9)', color: '#1e293b' }}>Output 1</div>
                 </div>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-                  <div className="artifact-box">
-                    <ArtifactImage src={getFileUrl(project.finalImageData || project.finalImageUrl)} alt="Result" />
-                    <div className="artifact-label" style={{ background: 'rgba(220, 38, 38, 0.9)', color: 'white' }}>Final Outcome</div>
-                  </div>
-                  <p style={{ textAlign: 'center', fontSize: '9px', fontWeight: '900', color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.4em', opacity: 0.4 }}>Artifact Verification Cluster B</p>
+                <div
+                  className="artifact-box artifact-box-clickable"
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => setPreviewImage({ src: getFileUrl(project.finalImageData || project.finalImageUrl), title: 'Output 2' })}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      setPreviewImage({ src: getFileUrl(project.finalImageData || project.finalImageUrl), title: 'Output 2' });
+                    }
+                  }}
+                >
+                  <ArtifactImage src={getFileUrl(project.finalImageData || project.finalImageUrl)} alt="Output 2" />
+                  <div className="artifact-label" style={{ background: 'rgba(220, 38, 38, 0.9)', color: 'white' }}>Output 2</div>
                 </div>
               </div>
             </div>
           </div>
         </div>
 
-        <div className="col-side">
+        <div className="col-side" style={{ minWidth: 0 }}>
           <div style={{ position: 'sticky', top: '2rem', display: 'flex', flexDirection: 'column', gap: '2rem' }}>
             {isTeacher && (project.status !== 'Approved' || isEditingReview) ? (
               <div className="review-engine">
@@ -312,7 +347,7 @@ const ProjectDetails = () => {
                   <div>
                     <p className="official-label" style={{ marginBottom: '1rem' }}>Review</p>
                     <div className="feedback-box" style={{ minHeight: '110px' }}>
-                      {project.feedback || (project.status === 'Approved' ? 'Review completed check below your results' : 'Submission is under review takes time you will notified once completed')}
+                      {getReviewFeedbackDisplay(project)}
                     </div>
                   </div>
 
@@ -346,7 +381,7 @@ const ProjectDetails = () => {
                     <button
                       type="button"
                       onClick={() => setIsEditingReview(true)}
-                      className="btn-portal btn-secondary"
+                      className="btn-portal btn-secondary btn-full"
                       style={{ justifyContent: 'center', fontSize: '10px', width: '100%' }}
                     >
                       <Edit3 size={13} /> Edit Review
@@ -358,6 +393,8 @@ const ProjectDetails = () => {
           </div>
         </div>
       </div>
+
+      <ImageLightbox image={previewImage} onClose={() => setPreviewImage(null)} />
     </div>
   );
 };
