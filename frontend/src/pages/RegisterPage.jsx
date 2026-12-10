@@ -45,8 +45,8 @@ const RegisterPage = () => {
         </div>
 
         {error && (
-          <div className="p-3 mb-6 bg-red-50 border border-red-100 rounded text-red-600 text-[11px] font-bold flex items-center gap-2">
-            <AlertCircle size={14} />
+          <div className="auth-error-alert" role="alert">
+            <AlertCircle size={16} style={{ flexShrink: 0 }} />
             <span>{error}</span>
           </div>
         )}
@@ -102,7 +102,7 @@ const RegisterPage = () => {
             disabled={isLoading}
             className="btn-portal mt-4"
           >
-            {isLoading ? 'Initiating Registry Entry...' : 'Create Account'}
+            {isLoading ? 'Creating Account...' : 'Create Account'}
           </button>
         </form>
 

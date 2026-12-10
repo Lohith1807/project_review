@@ -1,6 +1,7 @@
 import ExcelJS from 'exceljs';
 import { projectRepository } from '../repositories/projectRepository.js';
 import { projectService } from './projectService.js';
+import { deriveSectionFromRegNo } from '../utils/batchNormalizer.js';
 
 const REVIEW_COLUMNS = [
   { header: 'Project ID', key: 'projectId', width: 15 },
@@ -12,7 +13,9 @@ const REVIEW_COLUMNS = [
   { header: 'Student Email ID', key: 'studentEmail', width: 30 },
   { header: 'Marks Awarded', key: 'marks', width: 15 },
   { header: 'Project Status', key: 'status', width: 20 },
-  { header: 'Batch', key: 'batch', width: 15 }
+  { header: 'Batch', key: 'batch', width: 15 },
+  { header: 'Department', key: 'department', width: 15 },
+  { header: 'Section', key: 'section', width: 12 }
 ];
 
 function appendProjectRows(worksheet, project) {
@@ -30,7 +33,9 @@ function appendProjectRows(worksheet, project) {
     studentEmail: leadEmail,
     marks: leadMarks,
     status: project.status,
-    batch: project.batch
+    batch: project.batch,
+    department: project.department || 'N/A',
+    section: project.section || deriveSectionFromRegNo(project.registrationNumber) || 'N/A'
   });
 
   (project.members || []).forEach((member) => {
@@ -45,7 +50,9 @@ function appendProjectRows(worksheet, project) {
       studentEmail: member.email,
       marks: memberMarks,
       status: project.status,
-      batch: project.batch
+      batch: project.batch,
+      department: project.department || 'N/A',
+      section: deriveSectionFromRegNo(member.registrationNumber) || project.section || 'N/A'
     });
   });
 }

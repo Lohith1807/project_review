@@ -1,33 +1,53 @@
+import mongoose from 'mongoose';
+import RateLimit from '../models/RateLimit.js';
 import { TooManyRequestsException } from '../exceptions/index.js';
 
-export function createRateLimiter({ windowMs, max, message } = {}) {
-  const hits = new Map();
+const mongoRateLimitStore = {
+  isReady() {
+    return mongoose.connection.readyState === 1;
+  },
+  async increment(key, resetAt) {
+    const doc = await RateLimit.findOneAndUpdate(
+      { key },
+      { $inc: { count: 1 }, $setOnInsert: { resetAt } },
+      { upsert: true, new: true }
+    );
+    return doc.count;
+  }
+};
 
-  return function rateLimiter(req, res, next) {
-    if (process.env.NODE_ENV === 'test' || process.env.DISABLE_RATE_LIMIT === 'true') {
+export function createRateLimiter({
+  scope = 'global',
+  windowMs,
+  max,
+  message,
+  store = mongoRateLimitStore
+} = {}) {
+  return async function rateLimiter(req, res, next) {
+    if (process.env.DISABLE_RATE_LIMIT === 'true') {
+      return next();
+    }
+    if (store === mongoRateLimitStore && (process.env.NODE_ENV === 'test' || !store.isReady())) {
       return next();
     }
 
-    const now = Date.now();
-    const key = req.ip || req.socket?.remoteAddress || 'unknown';
-    const record = hits.get(key);
+    try {
+      const now = Date.now();
+      const windowBucket = Math.floor(now / windowMs);
+      const resetAtMs = (windowBucket + 1) * windowMs;
+      const ip = req.ip || req.socket?.remoteAddress || 'unknown';
+      const key = `${scope}:${ip}:${windowBucket}`;
 
-    if (!record || now > record.resetAt) {
-      hits.set(key, { count: 1, resetAt: now + windowMs });
-      if (hits.size > 5000) {
-        for (const [entryKey, entryVal] of hits.entries()) {
-          if (now > entryVal.resetAt) hits.delete(entryKey);
-        }
+      const count = await store.increment(key, new Date(resetAtMs));
+      if (count > max) {
+        res.setHeader('Retry-After', String(Math.max(1, Math.ceil((resetAtMs - now) / 1000))));
+        return next(new TooManyRequestsException(message));
       }
+
+      return next();
+    } catch {
+      // Fail open if store experiences transient error so API availability is preserved
       return next();
     }
-
-    record.count += 1;
-    if (record.count > max) {
-      res.setHeader('Retry-After', String(Math.ceil((record.resetAt - now) / 1000)));
-      return next(new TooManyRequestsException(message));
-    }
-
-    return next();
   };
 }

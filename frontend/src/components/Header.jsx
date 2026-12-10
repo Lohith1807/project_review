@@ -1,6 +1,7 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import useAuth from '../hooks/useAuth';
+import ThemeToggle from './ThemeToggle';
 import { LogOut } from 'lucide-react';
 
 const Header = () => {
@@ -16,9 +17,11 @@ const Header = () => {
 
   return (
     <header className="header-main" style={{ display: 'grid', gridTemplateColumns: '1fr auto 1fr', alignItems: 'center', padding: '0 2rem' }}>
-      <div style={{ visibility: 'hidden' }}>Spacer</div>
+      {/* Left Spacer (Desktop balancing) */}
+      <div className="header-spacer" style={{ visibility: 'hidden' }}>Spacer</div>
 
-      <div style={{ textAlign: 'center' }}>
+      {/* Center Title */}
+      <div className="header-title-box" style={{ textAlign: 'center' }}>
         <h1 style={{
           fontSize: '14px',
           fontWeight: '900',
@@ -31,18 +34,22 @@ const Header = () => {
         </h1>
       </div>
 
-      <div style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: '1.5rem' }}>
-        <div style={{ textAlign: 'right', display: 'flex', flexDirection: 'column', lineHeight: '1.2' }}>
-          <span style={{ fontSize: '11px', fontWeight: '800', color: '#0f172a', textTransform: 'uppercase' }}>{user.name}</span>
-          <span style={{ fontSize: '9px', fontWeight: '700', color: '#e11d48', opacity: 0.8, textTransform: 'uppercase' }}>{user.role === 'teacher' ? 'Faculty' : 'Student'}</span>
+      {/* Right Controls: single horizontal row on desktop, Name left + stacked Theme/Logout right on mobile */}
+      <div className="header-controls">
+        <div className="header-user-info">
+          <span style={{ fontSize: '11px', fontWeight: '800', color: 'var(--text-title)', textTransform: 'uppercase' }}>{user.name}</span>
+          <span style={{ fontSize: '9px', fontWeight: '700', color: '#e11d48', opacity: 0.85, textTransform: 'uppercase' }}>{user.role === 'teacher' ? 'Faculty' : 'Student'}</span>
         </div>
-        <button
-          onClick={handleLogout}
-          className="btn-portal"
-          style={{ width: 'auto', padding: '0.4rem 1rem', fontSize: '10px', height: 'auto', background: '#0f172a' }}
-        >
-          <LogOut size={12} style={{ marginRight: '6px' }} /> LOGOUT
-        </button>
+        <div className="header-actions">
+          <ThemeToggle />
+          <button
+            onClick={handleLogout}
+            className="btn-portal btn-logout"
+            style={{ width: 'auto', padding: '0.4rem 1rem', fontSize: '10px', height: 'auto' }}
+          >
+            <LogOut size={12} style={{ marginRight: '6px' }} /> LOGOUT
+          </button>
+        </div>
       </div>
     </header>
   );

@@ -15,6 +15,7 @@ export function createApp() {
   app.use(corsMiddleware);
   app.use(requestLoggerMiddleware);
   app.use(createRateLimiter({
+    scope: 'global',
     windowMs: ENV.RATE_LIMIT_WINDOW_MS,
     max: ENV.RATE_LIMIT_MAX,
     message: 'Too many requests, please try again later'

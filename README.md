@@ -64,13 +64,9 @@ project_review-main/
 │   │   ├── validators/           # Request input validation and sanitization
 │   │   ├── app.js                # Express app factory
 │   │   └── server.js             # HTTP server entrypoint
-│   ├── tests/                    # Automated unit and stateless HTTP integration tests
 │   ├── .env.example              # Backend environment template
 │   └── package.json
 │
-├── docs/
-│   ├── DEPLOYMENT_GUIDE.md
-│   └── PERFORMANCE_FIXES.md
 ├── .env.example
 ├── .gitignore
 ├── package.json                  # Root orchestration scripts
@@ -140,11 +136,8 @@ npm run dev:frontend
 npm run dev
 ```
 
-### Build & Test
+### Build
 ```bash
-# Run backend automated tests
-npm test
-
 # Build frontend production bundle
 npm run build
 ```
@@ -167,6 +160,7 @@ npm run build
 | `PUT` | `/api/projects/evaluate/:id` | Bearer JWT (`teacher`) | Submit evaluation feedback, status, and marks |
 | `PUT` | `/api/evaluations/:id` | Bearer JWT (`teacher`) | Alias evaluation endpoint |
 | `GET` | `/api/projects/batches/unique` | Bearer JWT | List distinct sorted batch identifiers |
+| `GET` | `/api/projects/departments/unique` | Bearer JWT | List distinct sorted department identifiers |
 | `GET` | `/api/projects/export-excel/:id` | Bearer JWT (Participant or `teacher`) | Download single project `.xlsx` report |
 | `GET` | `/api/projects/export-all` | Bearer JWT (`teacher`) | Download all projects `.xlsx` report |
 | `DELETE` | `/api/projects/:id` | Bearer JWT (`teacher`) | Delete project record |

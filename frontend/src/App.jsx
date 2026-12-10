@@ -1,6 +1,8 @@
 import React from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext';
+import { ThemeProvider } from './context/ThemeContext';
+import { DialogProvider } from './context/DialogContext';
 import useAuth from './hooks/useAuth';
 import { AnimatePresence, motion } from 'framer-motion';
 
@@ -12,6 +14,7 @@ import ProjectDetails from './pages/ProjectDetails';
 
 import MainLayout from './layouts/MainLayout';
 import PrivateRoute from './components/PrivateRoute';
+import { DashboardSkeleton } from './components/Skeleton';
 
 const pageVariants = {
   initial: { opacity: 0, scale: 0.99 },
@@ -22,9 +25,13 @@ const pageVariants = {
 function App() {
   return (
     <Router>
-      <AuthProvider>
-        <AppRoutes />
-      </AuthProvider>
+      <ThemeProvider>
+        <DialogProvider>
+          <AuthProvider>
+            <AppRoutes />
+          </AuthProvider>
+        </DialogProvider>
+      </ThemeProvider>
     </Router>
   );
 }
@@ -35,8 +42,8 @@ const AppRoutes = () => {
 
   if (loading) {
     return (
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', width: '100%', height: '100vh', background: 'white' }}>
-        <div className="loader-ring" />
+      <div style={{ width: '100%', minHeight: '100vh', background: 'var(--bg-main)', paddingTop: '90px' }}>
+        <DashboardSkeleton showStats />
       </div>
     );
   }

@@ -1,27 +1,38 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { useParams, useNavigate, Link } from 'react-router-dom';
+import { useParams, useNavigate, Link, useSearchParams } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import {
   ChevronLeft, Github, FileText, CheckCircle,
   Star, ShieldCheck, Terminal, Target,
-  ArrowUpRight, Activity, FileDown
+  ArrowUpRight, Activity, FileDown, Edit3
 } from 'lucide-react';
 import useAuth from '../hooks/useAuth';
+import useDialog from '../hooks/useDialog';
+import { ArtifactImage, ProjectReviewSkeleton } from '../components/Skeleton';
 import { getFileUrl } from '../services/apiClient';
 import projectService from '../services/projectService';
-import { formatDateGB, formatTime12h, getStatusBadgeClass } from '../utils/formatters';
+import { formatDateGB, formatTime12h, getProjectSections, getStatusBadgeClass } from '../utils/formatters';
 
 const ProjectDetails = () => {
   const { id } = useParams();
   const { user } = useAuth();
+  const { showAlert } = useDialog();
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
 
   const [project, setProject] = useState(null);
   const [loading, setLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
+  const [isEditingReview, setIsEditingReview] = useState(searchParams.get('edit') === '1');
 
   const [feedback, setFeedback] = useState('');
   const [marks, setMarks] = useState([]);
+
+  useEffect(() => {
+    if (searchParams.get('edit') === '1') {
+      setIsEditingReview(true);
+    }
+  }, [searchParams]);
 
   const fetchProject = useCallback(async () => {
     try {
@@ -68,9 +79,17 @@ const ProjectDetails = () => {
     setIsSaving(true);
     try {
       await projectService.evaluateProject(id, { feedback, status: newStatus, marks });
+      setIsEditingReview(false);
+      if (searchParams.has('edit')) {
+        setSearchParams({}, { replace: true });
+      }
       fetchProject();
     } catch {
-      alert('Decision Engine Protocol Failure');
+      await showAlert({
+        title: 'Evaluation Failed',
+        message: 'Failed to save review. Please try again.',
+        variant: 'error'
+      });
     } finally {
       setIsSaving(false);
     }
@@ -81,11 +100,15 @@ const ProjectDetails = () => {
       await projectService.exportProjectExcel(id, project.projectNumber || 1);
     } catch (err) {
       console.error('Export Error:', err);
-      alert(err.message ? `Export failed: ${err.message}` : 'Failed to generate Excel report. Please check server connection.');
+      await showAlert({
+        title: 'Export Failed',
+        message: err.message ? `Export failed: ${err.message}` : 'Failed to generate Excel report. Please check server connection.',
+        variant: 'error'
+      });
     }
   };
 
-  if (loading) return <div className="flex-center py-40 h-screen"><div className="loader-ring" /></div>;
+  if (loading) return <ProjectReviewSkeleton />;
 
   const isTeacher = user?.role === 'teacher';
 
@@ -120,7 +143,7 @@ const ProjectDetails = () => {
             </button>
           )}
           <span className={`status-badge ${getStatusBadgeClass(project.status)}`} style={{ padding: '0.5rem 1.5rem', height: 'fit-content' }}>
-            {project.status === 'Approved' ? 'Institutional Validation Finalized' : project.status}
+            {project.status === 'Approved' ? 'Review Finalized' : project.status}
           </span>
         </div>
       </div>
@@ -147,15 +170,17 @@ const ProjectDetails = () => {
                 <div>
                   <p className="official-label">Team Representation</p>
                   <p className="official-value" style={{ fontSize: '1.5rem' }}>{project.teamLead} <span style={{ fontSize: '10px', color: '#94a3b8', fontWeight: '700', marginLeft: '0.5rem' }}>(Lead)</span></p>
-                  <p style={{ fontSize: '12px', fontWeight: '800', color: '#e11d48', marginTop: '0.25rem' }}>REG NO: {project.registrationNumber}</p>
+                  <p style={{ fontSize: '12px', fontWeight: '800', color: '#e11d48', marginTop: '0.25rem' }}>
+                    REG NO: {project.registrationNumber}{project.batch ? ` | BATCH: ${project.batch}` : ''}{project.department ? ` | DEPT: ${project.department}` : ''}{getProjectSections(project).length > 0 ? ` | SEC: ${getProjectSections(project).join(', ')}` : ''}
+                  </p>
                 </div>
                 <div>
                   <p className="official-label">Team Members</p>
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem', marginTop: '0.75rem' }}>
                     {project.members.map((m, i) => (
-                      <div key={i} className="status-badge" style={{ background: '#f8fafc', color: '#475569', border: '1px solid #e2e8f0', fontSize: '9px', padding: '0.75rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                      <div key={i} className="status-badge" style={{ background: 'var(--bg-subtle)', color: 'var(--text-body)', border: '1px solid var(--border-dark)', fontSize: '9px', padding: '0.75rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                         <span style={{ fontWeight: '800' }}>{m.name?.toUpperCase()}</span>
-                        <span style={{ color: '#e11d48', fontWeight: '900', borderLeft: '1px solid #e2e8f0', paddingLeft: '0.75rem' }}>{m.registrationNumber}</span>
+                        <span style={{ color: '#e11d48', fontWeight: '900', borderLeft: '1px solid var(--border-dark)', paddingLeft: '0.75rem' }}>{m.registrationNumber}</span>
                       </div>
                     ))}
                   </div>
@@ -163,12 +188,12 @@ const ProjectDetails = () => {
               </div>
             </div>
 
-            <div style={{ paddingBottom: '2rem', borderBottom: '1px solid #f8fafc', marginBottom: '2.5rem' }}>
+            <div style={{ paddingBottom: '2rem', borderBottom: '1px solid var(--border)', marginBottom: '2.5rem' }}>
               <p className="official-label">Verification Links</p>
               <div className="verification-links-container">
                 <a href={project.githubLink} target="_blank" rel="noreferrer" className="link-text" style={{ fontSize: '10px', textTransform: 'uppercase', fontStyle: 'italic', display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
                   <div className="stat-icon-box" style={{ width: '32px', height: '32px' }}><Github size={14} /></div>
-                  Source Registry <ArrowUpRight size={14} />
+                  GitHub Repository <ArrowUpRight size={14} />
                 </a>
                 {project.deploymentLink && (
                   <a href={project.deploymentLink} target="_blank" rel="noreferrer" className="link-text" style={{ fontSize: '10px', textTransform: 'uppercase', fontStyle: 'italic', display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
@@ -188,14 +213,14 @@ const ProjectDetails = () => {
               <div className="artifact-grid">
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
                   <div className="artifact-box">
-                    <img src={getFileUrl(project.initialImageData || project.initialImageUrl)} alt="Baseline" />
+                    <ArtifactImage src={getFileUrl(project.initialImageData || project.initialImageUrl)} alt="Baseline" />
                     <div className="artifact-label" style={{ background: 'rgba(255,255,255,0.9)', color: '#1e293b' }}>Starting Look</div>
                   </div>
                   <p style={{ textAlign: 'center', fontSize: '9px', fontWeight: '900', color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.4em', opacity: 0.4 }}>Artifact Verification Cluster A</p>
                 </div>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
                   <div className="artifact-box">
-                    <img src={getFileUrl(project.finalImageData || project.finalImageUrl)} alt="Result" />
+                    <ArtifactImage src={getFileUrl(project.finalImageData || project.finalImageUrl)} alt="Result" />
                     <div className="artifact-label" style={{ background: 'rgba(220, 38, 38, 0.9)', color: 'white' }}>Final Outcome</div>
                   </div>
                   <p style={{ textAlign: 'center', fontSize: '9px', fontWeight: '900', color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.4em', opacity: 0.4 }}>Artifact Verification Cluster B</p>
@@ -207,7 +232,7 @@ const ProjectDetails = () => {
 
         <div className="col-side">
           <div style={{ position: 'sticky', top: '2rem', display: 'flex', flexDirection: 'column', gap: '2rem' }}>
-            {isTeacher && project.status !== 'Approved' ? (
+            {isTeacher && (project.status !== 'Approved' || isEditingReview) ? (
               <div className="review-engine">
                 <div className="review-icon-bg">
                   <Target size={120} style={{ opacity: 0.05 }} />
@@ -253,25 +278,38 @@ const ProjectDetails = () => {
                     <button onClick={() => handleEvaluate('Approved')} className="btn-portal" style={{ minHeight: '3.5rem', justifyContent: 'center', fontSize: '12px', letterSpacing: '0.1em' }} disabled={isSaving}>
                       {isSaving ? 'Validating Decision...' : 'COMPLETE REVIEW'}
                     </button>
-                    <button onClick={() => handleEvaluate('Needs Improvement')} className="btn-portal btn-review-outline" style={{ minHeight: '3rem', justifyContent: 'center', fontWeight: '800' }}>
+                    <button onClick={() => handleEvaluate('Needs Improvement')} className="btn-portal btn-review-outline" style={{ minHeight: '3rem', justifyContent: 'center', fontWeight: '800' }} disabled={isSaving}>
                       Need to improve
                     </button>
+                    {project.status === 'Approved' && isEditingReview && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setIsEditingReview(false);
+                          if (searchParams.has('edit')) setSearchParams({}, { replace: true });
+                        }}
+                        className="btn-portal btn-secondary"
+                        style={{ minHeight: '2.75rem', justifyContent: 'center', fontSize: '10px' }}
+                      >
+                        Cancel Edit
+                      </button>
+                    )}
                   </div>
                 </div>
               </div>
             ) : (
-              <div className="review-engine" style={{ background: 'linear-gradient(135deg, #e11d48 0%, #9f1239 100%)', color: 'white', border: 'none' }}>
-                <div style={{ position: 'relative', zIndex: 10, display: 'flex', flexDirection: 'column', gap: '2.5rem', height: '100%' }}>
+              <div className="review-engine" style={{ border: '1px solid var(--border-dark)', borderTop: '3px solid var(--brand-primary)' }}>
+                <div style={{ position: 'relative', zIndex: 10, display: 'flex', flexDirection: 'column', gap: '2rem', height: '100%' }}>
                   <div>
-                    <p className="official-label" style={{ color: 'rgba(255,255,255,0.5)', marginBottom: '1.5rem' }}>Review</p>
-                    <div className="feedback-box" style={{ background: 'rgba(255,255,255,0.1)', border: '1px solid rgba(255,255,255,0.2)', color: 'white', minHeight: '120px' }}>
+                    <p className="official-label" style={{ marginBottom: '1rem' }}>Review</p>
+                    <div className="feedback-box" style={{ minHeight: '110px' }}>
                       {project.feedback || (project.status === 'Approved' ? 'Review completed check below your results' : 'Submission is under review takes time you will notified once completed')}
                     </div>
                   </div>
 
                   {project.marks?.length > 0 && (
                     <div>
-                      <p className="official-label" style={{ color: 'rgba(255,255,255,0.5)', marginBottom: '1.5rem' }}>Marks Awarded</p>
+                      <p className="official-label" style={{ marginBottom: '1.25rem' }}>Marks Awarded</p>
                       <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
                         {project.marks.map((m, idx) => (
                           <div key={idx} className="merit-row">
@@ -289,10 +327,21 @@ const ProjectDetails = () => {
                   )}
 
                   {project.status === 'Approved' && (
-                    <div className="status-badge" style={{ marginTop: 'auto', background: 'rgba(52, 211, 153, 0.1)', color: '#34d399', border: '1px solid rgba(52, 211, 153, 0.2)', padding: '2rem', textAlign: 'center', display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: '1rem', width: '100%', borderRadius: '1rem' }}>
-                      <CheckCircle size={32} />
-                      <span style={{ fontSize: '11px', fontWeight: '900', textTransform: 'uppercase', letterSpacing: '0.2rem', width: '100%' }}>FINALIZED REVIEW OF PROJECT</span>
+                    <div className="status-badge" style={{ marginTop: 'auto', background: 'rgba(16, 185, 129, 0.12)', color: '#10b981', border: '1px solid rgba(16, 185, 129, 0.3)', padding: '1.5rem', textAlign: 'center', display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: '0.75rem', width: '100%', borderRadius: '0.75rem' }}>
+                      <CheckCircle size={28} />
+                      <span style={{ fontSize: '11px', fontWeight: '900', textTransform: 'uppercase', letterSpacing: '0.18rem', width: '100%' }}>FINALIZED REVIEW OF PROJECT</span>
                     </div>
+                  )}
+
+                  {isTeacher && project.status === 'Approved' && (
+                    <button
+                      type="button"
+                      onClick={() => setIsEditingReview(true)}
+                      className="btn-portal btn-secondary"
+                      style={{ justifyContent: 'center', fontSize: '10px', width: '100%' }}
+                    >
+                      <Edit3 size={13} /> Edit Review
+                    </button>
                   )}
                 </div>
               </div>
