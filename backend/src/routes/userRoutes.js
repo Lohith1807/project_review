@@ -7,6 +7,7 @@ import { ENV } from '../config/env.js';
 const router = express.Router();
 
 const authLimiter = createRateLimiter({
+  scope: 'auth',
   windowMs: ENV.RATE_LIMIT_WINDOW_MS,
   max: ENV.AUTH_RATE_LIMIT_MAX,
   message: 'Too many authentication attempts, please try again later'

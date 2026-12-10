@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { AlertCircle, Eye, EyeOff, X } from 'lucide-react';
 import useAuth from '../hooks/useAuth';
+import useBodyScrollLock from '../hooks/useBodyScrollLock';
 
 const LoginPage = () => {
   const [email, setEmail] = useState('');
@@ -13,6 +14,8 @@ const LoginPage = () => {
   const { login, user } = useAuth();
   const navigate = useNavigate();
   const [showForgotModal, setShowForgotModal] = useState(false);
+
+  useBodyScrollLock(showForgotModal);
 
   useEffect(() => {
     if (user) {
@@ -28,7 +31,7 @@ const LoginPage = () => {
       const loggedInUser = await login(email, password);
       navigate(loggedInUser.role === 'teacher' ? '/teacher' : '/student');
     } catch (err) {
-      setError(err.message || 'Unknown Protocol Handshake Error');
+      setError(err.message || 'Unable to sign in. Please try again.');
     } finally {
       setIsLoading(false);
     }
@@ -47,8 +50,8 @@ const LoginPage = () => {
           </div>
 
           {error && (
-            <div className="p-3 mb-6 bg-red-50 border border-red-100 rounded text-red-600 text-[11px] font-bold flex items-center gap-2">
-              <AlertCircle size={14} />
+            <div className="auth-error-alert" role="alert">
+              <AlertCircle size={16} style={{ flexShrink: 0 }} />
               <span>{error}</span>
             </div>
           )}
@@ -141,7 +144,7 @@ const LoginPage = () => {
             </button>
             <h2 className="modal-title">Account Recovery</h2>
             <div className="modal-body">
-              <p>Module under maintenance.For security reasons, credential recovery is handled directly by the portal administrator. Please reach out to:</p>
+              <p>For security reasons, password recovery is handled directly by the portal administrator. Please contact:</p>
             </div>
             <a
               href="mailto:lohithreddy1819@gmail.com"

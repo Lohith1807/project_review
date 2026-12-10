@@ -74,13 +74,30 @@ const projectSchema = new mongoose.Schema({
     type: String,
     required: true,
     trim: true
-  }
+  },
+  department: {
+    type: String,
+    trim: true,
+    default: ''
+  },
+  section: {
+    type: String,
+    trim: true,
+    default: ''
+  },
+  sections: [{
+    type: String,
+    trim: true
+  }]
 }, { timestamps: true });
 
 projectSchema.index({ initialImageUrl: 1 });
 projectSchema.index({ finalImageUrl: 1 });
 projectSchema.index({ reportUrl: 1 });
 projectSchema.index({ batch: 1 });
+projectSchema.index({ department: 1 });
+projectSchema.index({ section: 1 });
+projectSchema.index({ sections: 1 });
 
 projectSchema.pre('save', async function (next) {
   if (this.isNew && !this.projectNumber) {

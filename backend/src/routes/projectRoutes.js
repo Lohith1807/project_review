@@ -11,6 +11,7 @@ router.get('/all', protect, authorize('teacher'), projectController.getAll);
 router.get('/my', protect, authorize('student'), projectController.getMine);
 router.get('/export-all', protect, authorize('teacher'), projectController.exportAllExcel);
 router.get('/batches/unique', protect, projectController.getUniqueBatches);
+router.get('/departments/unique', protect, projectController.getUniqueDepartments);
 
 router.put('/update/:id', protect, uploadProjectFiles, projectController.update);
 router.put('/evaluate/:id', protect, authorize('teacher'), projectController.evaluate);

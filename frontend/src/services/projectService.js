@@ -27,6 +27,11 @@ export const projectService = {
     return Array.isArray(res.data) ? [...res.data].sort() : [];
   },
 
+  async getUniqueDepartments() {
+    const res = await apiClient.get('/api/projects/departments/unique');
+    return Array.isArray(res.data) ? [...res.data].sort() : [];
+  },
+
   async getMyProjects() {
     const res = await apiClient.get('/api/projects/my');
     return Array.isArray(res.data) ? res.data : [];

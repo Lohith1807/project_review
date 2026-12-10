@@ -1,4 +1,5 @@
 import { BadRequestException } from '../exceptions/index.js';
+import { deriveSectionFromRegNo } from '../utils/batchNormalizer.js';
 
 const OBJECT_ID_REGEX = /^[a-fA-F0-9]{24}$/;
 const VALID_EVALUATION_STATUSES = ['Approved', 'Needs Improvement', 'Submitted', 'Pending'];
@@ -52,15 +53,18 @@ function validateHttpUrl(value, fieldName, required = false) {
 }
 
 export function validateSubmitProjectInput(body, files) {
-  const { teamLead, registrationNumber, members, githubLink, deploymentLink, deadline, batch } = body || {};
+  const { teamLead, registrationNumber, members, githubLink, deploymentLink, deadline, batch, department, section } = body || {};
 
   const cleanTeamLead = String(teamLead || '').trim();
   const cleanRegNo = String(registrationNumber || '').trim();
   const cleanBatch = String(batch || '').trim();
+  const cleanDepartment = String(department || '').trim();
+  const cleanSection = String(section || '').trim() || deriveSectionFromRegNo(cleanRegNo);
 
   if (!cleanTeamLead) throw new BadRequestException('Team lead name is required');
   if (!cleanRegNo) throw new BadRequestException('Registration number is required');
   if (!cleanBatch) throw new BadRequestException('Batch is required');
+  if (!cleanDepartment) throw new BadRequestException('Department is required');
 
   const cleanGithub = validateHttpUrl(githubLink, 'GitHub link', true);
   const cleanDeployment = validateHttpUrl(deploymentLink, 'Deployment link', false);
@@ -76,12 +80,14 @@ export function validateSubmitProjectInput(body, files) {
     githubLink: cleanGithub,
     deploymentLink: cleanDeployment,
     deadline: deadline || undefined,
-    batch: cleanBatch
+    batch: cleanBatch,
+    department: cleanDepartment,
+    section: cleanSection
   };
 }
 
 export function validateUpdateProjectInput(body) {
-  const { teamLead, registrationNumber, members, githubLink, deploymentLink, batch } = body || {};
+  const { teamLead, registrationNumber, members, githubLink, deploymentLink, batch, department, section } = body || {};
   const updates = {};
 
   if (teamLead !== undefined && String(teamLead).trim()) {
@@ -101,6 +107,12 @@ export function validateUpdateProjectInput(body) {
   }
   if (batch !== undefined && String(batch).trim()) {
     updates.batch = String(batch).trim();
+  }
+  if (department !== undefined && String(department).trim()) {
+    updates.department = String(department).trim();
+  }
+  if (section !== undefined && String(section).trim()) {
+    updates.section = String(section).trim();
   }
 
   return updates;

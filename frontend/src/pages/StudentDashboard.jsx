@@ -5,19 +5,40 @@ import {
   ArrowUpRight, ShieldCheck, Inbox, ChevronLeft
 } from 'lucide-react';
 import useAuth from '../hooks/useAuth';
+import useDialog from '../hooks/useDialog';
+import useBodyScrollLock from '../hooks/useBodyScrollLock';
+import { ArtifactImage, DashboardSkeleton, ProjectReviewSkeleton } from '../components/Skeleton';
+import CustomSelect from '../components/CustomSelect';
+import Pagination from '../components/Pagination';
 import { getFileUrl } from '../services/apiClient';
 import projectService from '../services/projectService';
 import { buildProjectFormData, validateProjectUploadFile } from '../utils/fileHelpers';
-import { formatDateGB, getStatusBadgeClass } from '../utils/formatters';
+import { formatDateGB, getStatusBadgeClass, DEPARTMENT_ORDER, sortDepartments, deriveSectionFromRegNo, getProjectSections } from '../utils/formatters';
+
+const PAGE_SIZE = 20;
 
 const StudentDashboard = () => {
   const { user } = useAuth();
+  const { showAlert } = useDialog();
   const [projects, setProjects] = useState([]);
   const [selectedProject, setSelectedProject] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [detailsLoading, setDetailsLoading] = useState(false);
   const [view, setView] = useState('list');
   const [isEditing, setIsEditing] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [currentPage, setCurrentPage] = useState(1);
+  const [availableDepartments, setAvailableDepartments] = useState([]);
+  const [showDeptSuggestions, setShowDeptSuggestions] = useState(false);
+  const [isDesktop, setIsDesktop] = useState(() => (typeof window !== 'undefined' ? window.innerWidth > 768 : true));
+
+  useEffect(() => {
+    const onResize = () => setIsDesktop(window.innerWidth > 768);
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
+
+  useBodyScrollLock(view === 'form' && isDesktop);
 
   const [formData, setFormData] = useState({
     teamLead: '',
@@ -30,7 +51,9 @@ const StudentDashboard = () => {
     githubLink: '',
     deploymentLink: '',
     deadline: '',
-    batch: ''
+    batch: '',
+    department: '',
+    section: ''
   });
 
   const [files, setFiles] = useState({
@@ -52,21 +75,68 @@ const StudentDashboard = () => {
 
   useEffect(() => {
     fetchMyProjects();
+    projectService.getUniqueDepartments()
+      .then((depts) => setAvailableDepartments(depts))
+      .catch(() => {});
   }, [fetchMyProjects]);
+
+  useEffect(() => {
+    if (view !== 'form') return undefined;
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape' && !showDeptSuggestions) {
+        setView('list');
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [view, showDeptSuggestions]);
+
+  const deptPool = sortDepartments(Array.from(new Set([...DEPARTMENT_ORDER, ...availableDepartments])));
+  const deptQuery = formData.department.trim().toLowerCase();
+  const matchingDepartments = deptPool
+    .filter((dept) => !deptQuery || dept.toLowerCase().includes(deptQuery))
+    .sort((a, b) => {
+      const aStarts = deptQuery ? a.toLowerCase().startsWith(deptQuery) : false;
+      const bStarts = deptQuery ? b.toLowerCase().startsWith(deptQuery) : false;
+      if (aStarts !== bStarts) return aStarts ? -1 : 1;
+      const idxA = DEPARTMENT_ORDER.indexOf(a);
+      const idxB = DEPARTMENT_ORDER.indexOf(b);
+      if (idxA !== -1 && idxB !== -1) return idxA - idxB;
+      if (idxA !== -1) return -1;
+      if (idxB !== -1) return 1;
+      return a.localeCompare(b);
+    });
+
+  const handleSelectDepartment = (dept) => {
+    setFormData((prev) => ({ ...prev, department: dept }));
+    setShowDeptSuggestions(false);
+  };
 
   const handleInputChange = (e) => {
     const { name, value } = e.target;
+    if (name === 'registrationNumber') {
+      setFormData((prev) => ({
+        ...prev,
+        registrationNumber: value,
+        section: deriveSectionFromRegNo(value)
+      }));
+      return;
+    }
     setFormData((prev) => ({ ...prev, [name]: value }));
   };
 
-  const handleFileChange = (e) => {
+  const handleFileChange = async (e) => {
     const file = e.target.files[0];
     if (!file) return;
 
     const validationError = validateProjectUploadFile(e.target.name, file);
     if (validationError) {
-      alert(validationError);
       e.target.value = '';
+      await showAlert({
+        title: 'File Too Large',
+        message: validationError,
+        variant: 'warning'
+      });
       return;
     }
 
@@ -102,7 +172,9 @@ const StudentDashboard = () => {
       githubLink: '',
       deploymentLink: '',
       deadline: '',
-      batch: ''
+      batch: '',
+      department: '',
+      section: ''
     });
     setFiles({ initialImage: null, finalImage: null, report: null });
     setIsEditing(false);
@@ -126,7 +198,9 @@ const StudentDashboard = () => {
       githubLink: p.githubLink,
       deploymentLink: p.deploymentLink || '',
       deadline: p.deadline ? new Date(p.deadline).toISOString().split('T')[0] : '',
-      batch: p.batch || ''
+      batch: p.batch || '',
+      department: p.department || '',
+      section: p.section || deriveSectionFromRegNo(p.registrationNumber)
     });
     setSelectedProject(p);
     setIsEditing(true);
@@ -150,20 +224,43 @@ const StudentDashboard = () => {
       resetForm();
     } catch (err) {
       console.error('Submission Error:', err);
-      alert(err.message || 'Submission Protocol Error');
+      await showAlert({
+        title: 'Submission Failed',
+        message: err.message || 'Failed to submit project. Please try again.',
+        variant: 'error'
+      });
     } finally {
       setIsSubmitting(false);
     }
   };
 
-  if (loading) return <div className="flex-center py-40 h-screen"><div className="loader-ring" /></div>;
+  const openProjectReview = async (project) => {
+    setSelectedProject(project);
+    setView('details');
+    setDetailsLoading(true);
+    try {
+      const freshProject = await projectService.getProjectById(project._id);
+      setSelectedProject(freshProject);
+    } catch {
+      // Keep list snapshot if detail refresh fails
+    } finally {
+      setDetailsLoading(false);
+    }
+  };
+
+  const totalPages = Math.max(1, Math.ceil(projects.length / PAGE_SIZE));
+  const safePage = Math.min(currentPage, totalPages);
+  const paginatedProjects = projects.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
+
+  if (loading) return <DashboardSkeleton />;
 
   return (
     <div className="main-wrapper">
       <AnimatePresence mode="wait">
-        {view === 'list' && (
+        {(view === 'list' || view === 'form') && (
           <motion.div
             key="list"
+            className={view === 'form' ? 'student-list-hidden-mobile' : ''}
             initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }}
           >
             <div className="header-flex">
@@ -174,15 +271,15 @@ const StudentDashboard = () => {
               <button
                 onClick={startNewSubmission}
                 className="btn-portal"
-                style={{ minWidth: '220px', justifyContent: 'center' }}
+                style={{ minWidth: '180px', justifyContent: 'center' }}
               >
-                <Plus size={14} /> NEW PROJECT SUBMISSION
+                <Plus size={14} /> Submit Project
               </button>
             </div>
 
             <div className="registry-pane" style={{ marginTop: '2rem' }}>
-              <div className="registry-header" style={{ background: '#f8fafc' }}>
-                <h3 style={{ fontSize: '11px', fontWeight: '900', color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.1em' }}>Project Directory</h3>
+              <div className="registry-header" style={{ background: 'var(--bg-subtle)' }}>
+                <h3 style={{ fontSize: '11px', fontWeight: '900', color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.1em' }}>Project List</h3>
               </div>
 
               <table className="official-table">
@@ -196,15 +293,17 @@ const StudentDashboard = () => {
                   </tr>
                 </thead>
                 <tbody>
-                  {projects.length > 0 ? projects.map((p) => (
+                  {paginatedProjects.length > 0 ? paginatedProjects.map((p) => (
                     <tr key={p._id}>
                       <td>
                         <div style={{ display: 'flex', flexDirection: 'column' }}>
                           <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-                            <div style={{ width: '24px', height: '24px', background: '#f8fafc', borderRadius: '4px', fontSize: '9px', fontWeight: '800', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#64748b', border: '1px solid #e2e8f0' }}>{p.teamLead?.charAt(0)}</div>
-                            <span style={{ fontWeight: '700', color: '#0f172a' }}>{p.teamLead}</span>
+                            <div style={{ width: '24px', height: '24px', background: 'var(--bg-subtle)', borderRadius: '4px', fontSize: '9px', fontWeight: '800', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--text-muted)', border: '1px solid var(--border-dark)' }}>{p.teamLead?.charAt(0)}</div>
+                            <span style={{ fontWeight: '700', color: 'var(--text-title)' }}>{p.teamLead}</span>
                           </div>
-                          <span style={{ fontSize: '9px', fontWeight: '800', color: '#e11d48', marginTop: '0.25rem' }}>ID: {p.projectNumber || '1'} | {p.registrationNumber} | BATCH: {p.batch}</span>
+                          <span style={{ fontSize: '9px', fontWeight: '800', color: '#e11d48', marginTop: '0.25rem' }}>
+                            ID: {p.projectNumber || '1'} | {p.registrationNumber} | BATCH: {p.batch}{p.department ? ` | DEPT: ${p.department}` : ''}{getProjectSections(p).length > 0 ? ` | SEC: ${getProjectSections(p).join(', ')}` : ''}
+                          </span>
                         </div>
                       </td>
                       <td className="hide-tablet" style={{ color: '#64748b', fontSize: '11px' }}>
@@ -220,9 +319,9 @@ const StudentDashboard = () => {
                       </td>
                       <td style={{ textAlign: 'right' }}>
                         <button
-                          onClick={() => { setSelectedProject(p); setView('details'); }}
+                          onClick={() => openProjectReview(p)}
                           className="link-text"
-                          style={{ fontStyle: 'italic', display: 'flex', alignItems: 'center', gap: '4px', justifyContent: 'flex-end', width: '100%' }}
+                          style={{ fontStyle: 'italic', display: 'inline-flex', alignItems: 'center', gap: '4px', justifyContent: 'flex-end' }}
                         >
                           View Review <ArrowUpRight size={14} />
                         </button>
@@ -240,120 +339,14 @@ const StudentDashboard = () => {
                   )}
                 </tbody>
               </table>
+
+              <Pagination
+                currentPage={safePage}
+                totalItems={projects.length}
+                pageSize={PAGE_SIZE}
+                onPageChange={setCurrentPage}
+              />
             </div>
-          </motion.div>
-        )}
-
-        {view === 'form' && (
-          <motion.div
-            key="form"
-            initial={{ opacity: 0, scale: 0.98 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.98 }}
-            className="evidence-card"
-            style={{ maxWidth: '600px', margin: '0 auto', padding: '3rem' }}
-          >
-            <div className="dossier-header" style={{ marginBottom: '2.5rem' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-                <div className="stat-icon-box">
-                  <Plus size={20} style={{ color: '#94a3b8' }} />
-                </div>
-                <div>
-                  <h3 className="section-title" style={{ fontSize: '1.25rem' }}>{isEditing ? 'Update Project Details' : 'New Project Submission'}</h3>
-                  <p className="sub-title-registry" style={{ opacity: 0.5 }}>submission protocol</p>
-                </div>
-              </div>
-              <button
-                onClick={() => setView('list')}
-                style={{
-                  background: 'none',
-                  border: 'none',
-                  color: 'var(--brand-primary)',
-                  fontSize: '11px',
-                  fontWeight: '800',
-                  cursor: 'pointer',
-                  letterSpacing: '0.05em'
-                }}
-              >
-                CANCEL
-              </button>
-            </div>
-
-            <form onSubmit={handleSubmit}>
-              <div className="grid-2">
-                <div className="form-group">
-                  <label className="official-label">Team Lead Name</label>
-                  <input type="text" name="teamLead" className="form-input" value={formData.teamLead} onChange={handleInputChange} required autoComplete="off" />
-                </div>
-                <div className="form-group">
-                  <label className="official-label">Registration Number</label>
-                  <input type="text" name="registrationNumber" className="form-input" value={formData.registrationNumber} onChange={handleInputChange} required autoComplete="off" />
-                </div>
-                <div className="form-group">
-                  <label className="official-label">Batch / Year (e.g., 2024-28)</label>
-                  <input type="text" name="batch" className="form-input" placeholder="e.g. 2024-28" value={formData.batch} onChange={handleInputChange} required autoComplete="off" />
-                </div>
-              </div>
-
-              <div className="form-group">
-                <label className="official-label">Team Members Count (Excluding Lead)</label>
-                <select className="form-input" name="memberCount" value={formData.memberCount} onChange={handleMemberCountChange}>
-                  {[2, 3, 4, 5, 6].map((num) => <option key={num} value={num}>{num} Members</option>)}
-                </select>
-              </div>
-
-              <div style={{ display: 'grid', gap: '1.5rem', marginBottom: '1.5rem' }}>
-                {formData.members.map((member, index) => (
-                  <div key={index} style={{ background: '#f8fafc', padding: '1.5rem', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
-                    <div className="grid-2" style={{ gap: '1rem', marginBottom: '1rem' }}>
-                      <div className="form-group" style={{ marginBottom: 0 }}>
-                        <label className="official-label">Member {index + 2} Name</label>
-                        <input type="text" className="form-input" placeholder="Name..." value={member.name} onChange={(e) => handleMemberChange(index, 'name', e.target.value)} required autoComplete="off" />
-                      </div>
-                      <div className="form-group" style={{ marginBottom: 0 }}>
-                        <label className="official-label">Reg No</label>
-                        <input type="text" className="form-input" placeholder="ID..." value={member.registrationNumber} onChange={(e) => handleMemberChange(index, 'registrationNumber', e.target.value)} required autoComplete="off" />
-                      </div>
-                    </div>
-                    <div className="form-group" style={{ marginBottom: 0 }}>
-                      <label className="official-label">Official Email</label>
-                      <input type="email" className="form-input" placeholder="mail@gmail.com" value={member.email} onChange={(e) => handleMemberChange(index, 'email', e.target.value)} required autoComplete="off" />
-                    </div>
-                  </div>
-                ))}
-              </div>
-
-              <div className="grid-2">
-                <div className="form-group">
-                  <label className="official-label">GitHub Link</label>
-                  <input type="url" name="githubLink" className="form-input" value={formData.githubLink} onChange={handleInputChange} required />
-                </div>
-                <div className="form-group">
-                  <label className="official-label">Deployment Link</label>
-                  <input type="url" name="deploymentLink" className="form-input" value={formData.deploymentLink} onChange={handleInputChange} required />
-                </div>
-              </div>
-
-              <div className="form-group">
-                <label className="official-label">Project Report</label>
-                <input type="file" name="report" className="form-input" accept=".pdf,.doc,.docx,.ppt,.pptx" onChange={handleFileChange} required={!isEditing} />
-              </div>
-
-              <div className="grid-2">
-                <div className="form-group">
-                  <label className="official-label">Starting Look</label>
-                  <input type="file" name="initialImage" className="form-input" accept="image/*" onChange={handleFileChange} required={!isEditing} />
-                </div>
-                <div className="form-group">
-                  <label className="official-label">Final Outcome</label>
-                  <input type="file" name="finalImage" className="form-input" accept="image/*" onChange={handleFileChange} required={!isEditing} />
-                </div>
-              </div>
-
-              <div style={{ display: 'flex', gap: '1rem', marginTop: '2.5rem', paddingTop: '2rem', borderTop: '1px solid #f8fafc' }}>
-                <button type="submit" className="btn-portal" style={{ flex: 1, justifyContent: 'center' }} disabled={isSubmitting}>
-                  {isSubmitting ? 'UPLOADING...' : (isEditing ? 'UPDATE SUBMISSION' : 'SUBMIT PROJECT')}
-                </button>
-              </div>
-            </form>
           </motion.div>
         )}
 
@@ -362,6 +355,10 @@ const StudentDashboard = () => {
             key="details"
             initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }}
           >
+            {detailsLoading ? (
+              <ProjectReviewSkeleton />
+            ) : (
+            <>
             <div className="header-flex" style={{ marginBottom: '2rem', alignItems: 'center' }}>
               <button
                 onClick={() => setView('list')}
@@ -371,14 +368,14 @@ const StudentDashboard = () => {
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  background: 'white',
-                  border: '1px solid #e2e8f0',
+                  background: 'var(--bg-card)',
+                  border: '1px solid var(--border-dark)',
                   borderRadius: '10px',
                   cursor: 'pointer',
-                  color: '#475569',
+                  color: 'var(--text-body)',
                   boxShadow: 'var(--shadow-sm)'
                 }}
-                title="Back to Directory"
+                title="Back to Project List"
               >
                 <ChevronLeft size={20} />
               </button>
@@ -404,14 +401,16 @@ const StudentDashboard = () => {
                     <div>
                       <p className="official-label">Team Lead</p>
                       <p className="official-value" style={{ fontSize: '1.5rem' }}>{selectedProject.teamLead}</p>
-                      <p style={{ fontSize: '12px', fontWeight: '800', color: '#e11d48', marginTop: '0.25rem' }}>REG NO: {selectedProject.registrationNumber} | BATCH: {selectedProject.batch}</p>
+                      <p style={{ fontSize: '12px', fontWeight: '800', color: '#e11d48', marginTop: '0.25rem' }}>
+                        REG NO: {selectedProject.registrationNumber} | BATCH: {selectedProject.batch}{selectedProject.department ? ` | DEPT: ${selectedProject.department}` : ''}{getProjectSections(selectedProject).length > 0 ? ` | SEC: ${getProjectSections(selectedProject).join(', ')}` : ''}
+                      </p>
                     </div>
                     <div>
                       <p className="official-label">Team Members</p>
                       <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem', marginTop: '0.75rem' }}>
                         {selectedProject.members?.map((m, i) => (
-                          <span key={i} className="status-badge" style={{ background: '#f8fafc', color: '#475569', border: '1px solid #e2e8f0', fontSize: '9px', padding: '0.5rem 1rem', fontWeight: '800', display: 'flex', flexDirection: 'column' }}>
-                            <span style={{ color: '#0f172a' }}>{m.name?.toUpperCase()}</span>
+                          <span key={i} className="status-badge" style={{ background: 'var(--bg-subtle)', color: 'var(--text-body)', border: '1px solid var(--border-dark)', fontSize: '9px', padding: '0.5rem 1rem', fontWeight: '800', display: 'flex', flexDirection: 'column' }}>
+                            <span style={{ color: 'var(--text-title)' }}>{m.name?.toUpperCase()}</span>
                             <span style={{ fontSize: '7px', opacity: 0.6 }}>{m.registrationNumber}</span>
                           </span>
                         ))}
@@ -419,12 +418,12 @@ const StudentDashboard = () => {
                     </div>
                   </div>
 
-                  <div style={{ paddingBottom: '2rem', borderBottom: '1px solid #f8fafc', marginBottom: '2.5rem' }}>
+                  <div style={{ paddingBottom: '2rem', borderBottom: '1px solid var(--border)', marginBottom: '2.5rem' }}>
                     <p className="official-label">Verification Links</p>
                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: '1.5rem', marginTop: '1rem' }}>
                       <a href={selectedProject.githubLink} target="_blank" rel="noreferrer" className="link-text" style={{ fontSize: '10px', textTransform: 'uppercase', fontStyle: 'italic', display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
                         <div className="stat-icon-box" style={{ width: '32px', height: '32px' }}><Github size={14} /></div>
-                        Source Registry
+                        GitHub Repository
                       </a>
                       {selectedProject.deploymentLink && (
                         <a href={selectedProject.deploymentLink} target="_blank" rel="noreferrer" className="link-text" style={{ fontSize: '10px', textTransform: 'uppercase', fontStyle: 'italic', display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
@@ -441,11 +440,11 @@ const StudentDashboard = () => {
 
                   <div className="grid-2">
                     <div className="artifact-box">
-                      <img src={getFileUrl(selectedProject.initialImageData || selectedProject.initialImageUrl)} alt="Baseline" />
+                      <ArtifactImage src={getFileUrl(selectedProject.initialImageData || selectedProject.initialImageUrl)} alt="Baseline" />
                       <div className="artifact-label">Starting Look</div>
                     </div>
                     <div className="artifact-box">
-                      <img src={getFileUrl(selectedProject.finalImageData || selectedProject.finalImageUrl)} alt="Result" />
+                      <ArtifactImage src={getFileUrl(selectedProject.finalImageData || selectedProject.finalImageUrl)} alt="Result" />
                       <div className="artifact-label" style={{ background: '#e11d48' }}>Final Outcome</div>
                     </div>
                   </div>
@@ -454,9 +453,9 @@ const StudentDashboard = () => {
 
               <div style={{ display: 'flex', flexDirection: 'column', gap: '2rem' }}>
                 <div className="log-panel">
-                  <p className="official-label" style={{ color: 'rgba(255,255,255,0.5)', marginBottom: '0.5rem' }}>Verification Log</p>
+                  <p className="official-label" style={{ marginBottom: '0.5rem' }}>Verification Log</p>
                   <h3 className="log-title">
-                    {selectedProject.status === 'Approved' ? <ShieldCheck size={32} style={{ color: '#34d399' }} /> : <Clock size={32} style={{ color: '#fbbf24' }} />}
+                    {selectedProject.status === 'Approved' ? <ShieldCheck size={28} style={{ color: '#10b981' }} /> : <Clock size={28} style={{ color: '#f59e0b' }} />}
                     {selectedProject.status === 'Approved' ? 'Validated' : selectedProject.status}
                   </h3>
 
@@ -466,8 +465,8 @@ const StudentDashboard = () => {
                     </div>
 
                     {selectedProject.status === 'Approved' && selectedProject.marks?.length > 0 && (
-                      <div style={{ marginTop: '2.5rem', paddingTop: '2.5rem', borderTop: '1px solid rgba(255,255,255,0.1)' }}>
-                        <p className="official-label" style={{ color: 'rgba(255,255,255,0.5)', marginBottom: '1.5rem' }}>Marks Awarded</p>
+                      <div style={{ marginTop: '2rem', paddingTop: '2rem', borderTop: '1px solid var(--border)' }}>
+                        <p className="official-label" style={{ marginBottom: '1.25rem' }}>Marks Awarded</p>
                         <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
                           {selectedProject.marks.map((m, idx) => (
                             <div key={idx} className="merit-row">
@@ -487,6 +486,189 @@ const StudentDashboard = () => {
                 </div>
               </div>
             </div>
+            </>
+            )}
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {view === 'form' && (
+          <motion.div
+            key="form-overlay"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="submission-modal-overlay"
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setView('list');
+            }}
+          >
+            <motion.div
+              key="form"
+              initial={{ opacity: 0, scale: 0.97, y: 12 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.97, y: 12 }}
+              transition={{ duration: 0.18 }}
+              className="evidence-card submission-modal-card"
+            >
+              <div className="dossier-header" style={{ marginBottom: '2.5rem' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+                  <div className="stat-icon-box">
+                    <Plus size={20} style={{ color: '#94a3b8' }} />
+                  </div>
+                  <div>
+                    <h3 className="section-title" style={{ fontSize: '1.25rem' }}>{isEditing ? 'Update Project Details' : 'New Project Submission'}</h3>
+                    <p className="sub-title-registry" style={{ opacity: 0.5 }}>Submission Form</p>
+                  </div>
+                </div>
+                <button
+                  onClick={() => setView('list')}
+                  style={{
+                    background: 'none',
+                    border: 'none',
+                    color: 'var(--brand-primary)',
+                    fontSize: '11px',
+                    fontWeight: '800',
+                    cursor: 'pointer',
+                    letterSpacing: '0.05em'
+                  }}
+                >
+                  CANCEL
+                </button>
+              </div>
+
+              <form onSubmit={handleSubmit}>
+                <div className="grid-2">
+                  <div className="form-group">
+                    <label className="official-label">Team Lead Name</label>
+                    <input type="text" name="teamLead" className="form-input" value={formData.teamLead} onChange={handleInputChange} required autoComplete="off" />
+                  </div>
+                  <div className="form-group">
+                    <label className="official-label" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                      <span>Registration Number</span>
+                      {deriveSectionFromRegNo(formData.registrationNumber) && (
+                        <span style={{ color: 'var(--brand-primary)' }}>
+                          Section {deriveSectionFromRegNo(formData.registrationNumber)}
+                        </span>
+                      )}
+                    </label>
+                    <input type="text" name="registrationNumber" className="form-input" value={formData.registrationNumber} onChange={handleInputChange} required autoComplete="off" />
+                  </div>
+                  <div className="form-group">
+                    <label className="official-label">Batch / Year (e.g., 2024-28)</label>
+                    <input type="text" name="batch" className="form-input" placeholder="e.g. 2024-28" value={formData.batch} onChange={handleInputChange} required autoComplete="off" />
+                  </div>
+                  <div className="form-group">
+                    <label className="official-label">Department (e.g., CSE, AI&DS)</label>
+                    <div className="autocomplete-wrapper">
+                      <input
+                        type="text"
+                        name="department"
+                        className="form-input"
+                        placeholder="Type e.g. CSE, AI&DS, Kalvium..."
+                        value={formData.department}
+                        onFocus={() => setShowDeptSuggestions(true)}
+                        onBlur={() => setShowDeptSuggestions(false)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Escape') setShowDeptSuggestions(false);
+                        }}
+                        onChange={(e) => {
+                          handleInputChange(e);
+                          setShowDeptSuggestions(true);
+                        }}
+                        required
+                        autoComplete="off"
+                      />
+                      {showDeptSuggestions && matchingDepartments.length > 0 && (
+                        <div className="autocomplete-dropdown" role="listbox" aria-label="Matching departments">
+                          {matchingDepartments.map((dept) => (
+                            <button
+                              key={dept}
+                              type="button"
+                              role="option"
+                              aria-selected={formData.department.toUpperCase() === dept}
+                              className="autocomplete-item"
+                              onMouseDown={(e) => {
+                                e.preventDefault();
+                                handleSelectDepartment(dept);
+                              }}
+                            >
+                              {dept}
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="form-group">
+                  <label className="official-label">Team Members Count (Excluding Lead)</label>
+                  <CustomSelect
+                    variant="form"
+                    value={formData.memberCount}
+                    onChange={(count) => handleMemberCountChange({ target: { value: count } })}
+                    options={[2, 3, 4, 5, 6].map((num) => ({ value: num, label: `${num} Members` }))}
+                    ariaLabel="Team Members Count"
+                  />
+                </div>
+
+                <div className="submission-members-grid">
+                  {formData.members.map((member, index) => (
+                    <div key={index} style={{ background: 'var(--bg-subtle)', padding: '1.5rem', borderRadius: '8px', border: '1px solid var(--border-dark)' }}>
+                      <div className="grid-2" style={{ gap: '1rem', marginBottom: '1rem' }}>
+                        <div className="form-group" style={{ marginBottom: 0 }}>
+                          <label className="official-label">Member {index + 2} Name</label>
+                          <input type="text" className="form-input" placeholder="Name..." value={member.name} onChange={(e) => handleMemberChange(index, 'name', e.target.value)} required autoComplete="off" />
+                        </div>
+                        <div className="form-group" style={{ marginBottom: 0 }}>
+                          <label className="official-label">Reg No</label>
+                          <input type="text" className="form-input" placeholder="ID..." value={member.registrationNumber} onChange={(e) => handleMemberChange(index, 'registrationNumber', e.target.value)} required autoComplete="off" />
+                        </div>
+                      </div>
+                      <div className="form-group" style={{ marginBottom: 0 }}>
+                        <label className="official-label">Official Email</label>
+                        <input type="email" className="form-input" placeholder="mail@gmail.com" value={member.email} onChange={(e) => handleMemberChange(index, 'email', e.target.value)} required autoComplete="off" />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="grid-2">
+                  <div className="form-group">
+                    <label className="official-label">GitHub Link</label>
+                    <input type="url" name="githubLink" className="form-input" value={formData.githubLink} onChange={handleInputChange} required />
+                  </div>
+                  <div className="form-group">
+                    <label className="official-label">Deployment Link</label>
+                    <input type="url" name="deploymentLink" className="form-input" value={formData.deploymentLink} onChange={handleInputChange} required />
+                  </div>
+                </div>
+
+                <div className="form-group">
+                  <label className="official-label">Project Report</label>
+                  <input type="file" name="report" className="form-input" accept=".pdf,.doc,.docx,.ppt,.pptx" onChange={handleFileChange} required={!isEditing} />
+                </div>
+
+                <div className="grid-2">
+                  <div className="form-group">
+                    <label className="official-label">Starting Look</label>
+                    <input type="file" name="initialImage" className="form-input" accept="image/*" onChange={handleFileChange} required={!isEditing} />
+                  </div>
+                  <div className="form-group">
+                    <label className="official-label">Final Outcome</label>
+                    <input type="file" name="finalImage" className="form-input" accept="image/*" onChange={handleFileChange} required={!isEditing} />
+                  </div>
+                </div>
+
+                <div style={{ display: 'flex', gap: '1rem', marginTop: '2rem', paddingTop: '1.5rem', borderTop: '1px solid var(--border)' }}>
+                  <button type="submit" className="btn-portal" style={{ flex: 1, justifyContent: 'center' }} disabled={isSubmitting}>
+                    {isSubmitting ? 'UPLOADING...' : (isEditing ? 'UPDATE SUBMISSION' : 'SUBMIT PROJECT')}
+                  </button>
+                </div>
+              </form>
+            </motion.div>
           </motion.div>
         )}
       </AnimatePresence>

@@ -1,7 +1,7 @@
 import path from 'node:path';
 import mongoose from 'mongoose';
 import { projectRepository } from '../repositories/projectRepository.js';
-import { normalizeBatch } from '../utils/batchNormalizer.js';
+import { deriveProjectSections, deriveSectionFromRegNo, normalizeBatch, normalizeDepartment, normalizeSection } from '../utils/batchNormalizer.js';
 import {
   BadRequestException,
   ForbiddenException,
@@ -68,7 +68,14 @@ export function createProjectService(repo = projectRepository) {
         submittedAt: new Date(),
         createdBy: user._id,
         deadline: input.deadline,
-        batch: normalizeBatch(input.batch)
+        batch: normalizeBatch(input.batch),
+        department: normalizeDepartment(input.department),
+        section: normalizeSection(input.section) || deriveSectionFromRegNo(input.registrationNumber),
+        sections: deriveProjectSections({
+          registrationNumber: input.registrationNumber,
+          section: input.section,
+          members: input.members
+        })
       };
 
       attachArtifactFields(payload, projectId, files);
@@ -96,6 +103,19 @@ export function createProjectService(repo = projectRepository) {
       if (updates.githubLink) project.githubLink = updates.githubLink;
       if (updates.deploymentLink !== undefined) project.deploymentLink = updates.deploymentLink;
       if (updates.batch) project.batch = normalizeBatch(updates.batch);
+      if (updates.department) project.department = normalizeDepartment(updates.department);
+      if (updates.section) {
+        project.section = normalizeSection(updates.section);
+      } else if (updates.registrationNumber) {
+        project.section = deriveSectionFromRegNo(updates.registrationNumber) || project.section;
+      }
+      if (updates.section || updates.registrationNumber || updates.members) {
+        project.sections = deriveProjectSections({
+          registrationNumber: project.registrationNumber,
+          section: project.section,
+          members: project.members
+        });
+      }
 
       attachArtifactFields(project, project._id, files);
 
@@ -152,6 +172,11 @@ export function createProjectService(repo = projectRepository) {
     async getUniqueBatches() {
       const batches = await repo.findDistinctBatches();
       return batches.filter(Boolean).sort();
+    },
+
+    async getUniqueDepartments() {
+      const departments = await repo.findDistinctDepartments();
+      return departments.filter(Boolean).sort();
     },
 
     async getProjectForExport(projectId, user) {

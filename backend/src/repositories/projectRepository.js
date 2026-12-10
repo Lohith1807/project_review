@@ -71,5 +71,9 @@ export const projectRepository = {
 
   async findDistinctBatches() {
     return Project.distinct('batch');
+  },
+
+  async findDistinctDepartments() {
+    return Project.distinct('department');
   }
 };

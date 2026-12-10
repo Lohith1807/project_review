@@ -89,6 +89,15 @@ export const projectController = {
     }
   },
 
+  async getUniqueDepartments(_req, res, next) {
+    try {
+      const departments = await projectService.getUniqueDepartments();
+      return res.status(200).json(departments);
+    } catch (error) {
+      return next(error);
+    }
+  },
+
   async exportSingleExcel(req, res, next) {
     try {
       const projectId = validateObjectId(req.params.id, 'project ID');
