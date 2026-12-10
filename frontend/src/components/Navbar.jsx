@@ -1,6 +1,7 @@
 import React from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import useAuth from '../hooks/useAuth';
+import BrandLogo from './BrandLogo';
 import { LogOut, LayoutDashboard, UserCircle2 } from 'lucide-react';
 
 const Navbar = () => {
@@ -20,7 +21,7 @@ const Navbar = () => {
       <div className="container flex items-center justify-between w-full h-full">
         <Link to="/" className="flex items-center gap-2 group transition-transform duration-300 hover:scale-[1.02]">
           <div className="p-1 px-2">
-            <img src="/logo.jpg" alt="Institutional Branding" style={{ width: '40px', height: 'auto', borderRadius: '4px' }} />
+            <BrandLogo size={36} style={{ borderRadius: '8px' }} />
           </div>
           <span className="text-xl font-bold tracking-tight text-slate-900">
             Project<span className="text-brand-primary">Review</span>

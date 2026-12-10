@@ -1,6 +1,7 @@
 import React from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
 import useAuth from '../hooks/useAuth';
+import BrandLogo from './BrandLogo';
 import { LayoutGrid, Users2, Settings, LogOut, ChevronRight, History, Search } from 'lucide-react';
 
 const Sidebar = () => {
@@ -17,8 +18,8 @@ const Sidebar = () => {
   return (
     <aside className="sidebar">
       <div className="flex items-center gap-3 px-2 mb-10 group cursor-pointer transition-transform hover:scale-[1.02]">
-        <div className="w-9 h-9 bg-white rounded-lg flex items-center justify-center shadow-md">
-          <img src="/logo.jpg" alt="Registry Logo" style={{ width: '28px', height: '28px', borderRadius: '4px' }} />
+        <div className="w-9 h-9 flex items-center justify-center">
+          <BrandLogo size={34} style={{ borderRadius: '8px' }} />
         </div>
         <div className="flex flex-col nav-text">
           <span className="font-bold text-sm tracking-tight">ProjectReview</span>

@@ -4,6 +4,7 @@ import { motion } from 'framer-motion';
 import { AlertCircle, Eye, EyeOff, X } from 'lucide-react';
 import useAuth from '../hooks/useAuth';
 import useBodyScrollLock from '../hooks/useBodyScrollLock';
+import BrandLogo from '../components/BrandLogo';
 
 const LoginPage = () => {
   const [email, setEmail] = useState('');
@@ -43,7 +44,7 @@ const LoginPage = () => {
         <div className="evidence-card">
           <div style={{ textAlign: 'center', marginBottom: '3.5rem' }}>
             <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '1.5rem' }}>
-              <img src="/logo.jpg" alt="Logo" style={{ width: '64px', height: '64px', borderRadius: '1rem', boxShadow: 'var(--shadow-md)' }} />
+              <BrandLogo size={64} />
             </div>
             <h1 className="title-primary">Project Verification</h1>
             <h1 className="title-primary">& Evaluation Portal</h1>

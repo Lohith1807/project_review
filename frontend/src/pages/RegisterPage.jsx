@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { AlertCircle, Eye, EyeOff } from 'lucide-react';
 import useAuth from '../hooks/useAuth';
+import BrandLogo from '../components/BrandLogo';
 
 const RegisterPage = () => {
   const [name, setName] = useState('');
@@ -39,7 +40,7 @@ const RegisterPage = () => {
       <div className="evidence-card">
         <div style={{ textAlign: 'center', marginBottom: '3.5rem' }}>
           <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '1.5rem' }}>
-            <img src="/logo.jpg" alt="Logo" style={{ width: '64px', height: '64px', borderRadius: '1rem', boxShadow: 'var(--shadow-md)' }} />
+            <BrandLogo size={64} />
           </div>
           <h1 className="title-primary">Account Registration</h1>
         </div>
