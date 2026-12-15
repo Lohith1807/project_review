@@ -3,12 +3,6 @@ import Project from '../models/Project.js';
 const BLOB_EXCLUDE_PROJECTION = '-initialImageData -finalImageData -reportData';
 
 export const projectRepository = {
-  async findByLeadOrRegNo(teamLead, registrationNumber) {
-    return Project.findOne({
-      $or: [{ teamLead }, { registrationNumber }]
-    });
-  },
-
   async createProject(projectPayload) {
     const project = new Project(projectPayload);
     return project.save();

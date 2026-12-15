@@ -167,7 +167,7 @@ function appendSingleTeamSummaryRow(worksheet, participants) {
 
   const summaryRow = worksheet.addRow({
     teamId: 'TOTAL',
-    role: `${participants.length} Members`,
+    role: `${participants.length} ${participants.length === 1 ? 'Member' : 'Members'}`,
     studentName: `Team Average: ${averageMarks} / 10`,
     studentRoll: '',
     studentEmail: '',

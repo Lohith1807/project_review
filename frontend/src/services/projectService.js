@@ -82,12 +82,12 @@ export const projectService = {
   },
 
   async submitProject(formData) {
-    const res = await apiClient.post('/api/projects/submit', formData);
+    const res = await apiClient.post('/api/projects/submit', formData, { timeout: 120000 });
     return res.data;
   },
 
   async updateProject(id, formData) {
-    const res = await apiClient.put(`/api/projects/update/${id}`, formData);
+    const res = await apiClient.put(`/api/projects/update/${id}`, formData, { timeout: 120000 });
     return res.data;
   },
 

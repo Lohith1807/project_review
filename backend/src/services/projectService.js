@@ -51,11 +51,6 @@ function stripArtifactBlobs(projectDoc) {
 export function createProjectService(repo = projectRepository) {
   return {
     async submitProject(input, files, user) {
-      const existing = await repo.findByLeadOrRegNo(input.teamLead, input.registrationNumber);
-      if (existing) {
-        throw new BadRequestException('A project with this lead data already exists');
-      }
-
       const projectId = new mongoose.Types.ObjectId();
       const payload = {
         _id: projectId,

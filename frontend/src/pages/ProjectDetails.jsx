@@ -191,7 +191,7 @@ const ProjectDetails = () => {
               <div className="inner-detail-card">
                 <p className="official-label">Team Members</p>
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem', marginTop: '0.5rem' }}>
-                  {project.members.map((m, i) => (
+                  {project.members?.length > 0 ? project.members.map((m, i) => (
                     <div
                       key={i}
                       className="status-badge"
@@ -211,7 +211,11 @@ const ProjectDetails = () => {
                       <span style={{ color: 'var(--text-title)', wordBreak: 'break-word' }}>{m.name?.toUpperCase()}</span>
                       <span style={{ fontSize: '8px', color: '#e11d48', fontWeight: '900' }}>{m.registrationNumber}</span>
                     </div>
-                  ))}
+                  )) : (
+                    <span style={{ fontSize: '11px', fontWeight: '700', color: 'var(--text-muted)' }}>
+                      Solo Project (Lead Only)
+                    </span>
+                  )}
                 </div>
               </div>
             </div>

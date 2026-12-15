@@ -416,7 +416,7 @@ const TeacherDashboard = () => {
                     </div>
                   </td>
                   <td className="hide-tablet" style={{ color: '#64748b', fontSize: '11px', textTransform: 'uppercase' }}>
-                    {p.members?.map((m) => m.name).join(', ')}
+                    {p.members?.length > 0 ? p.members.map((m) => m.name).join(', ') : 'Solo (Lead Only)'}
                   </td>
                   <td className="hidden-mobile" style={{ color: '#94a3b8' }}>
                     {formatDateGB(p.submittedAt)}

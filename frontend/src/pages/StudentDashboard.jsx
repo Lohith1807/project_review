@@ -13,7 +13,7 @@ import CustomSelect from '../components/CustomSelect';
 import Pagination from '../components/Pagination';
 import { getFileUrl } from '../services/apiClient';
 import projectService from '../services/projectService';
-import { buildProjectFormData, validateProjectUploadFile } from '../utils/fileHelpers';
+import { buildProjectFormData, prepareSubmissionFiles, validateProjectUploadFile } from '../utils/fileHelpers';
 import { formatDateGB, getStatusBadgeClass, DEPARTMENT_ORDER, sortDepartments, deriveSectionFromRegNo, getProjectSections, getReviewFeedbackDisplay } from '../utils/formatters';
 
 const PAGE_SIZE = 20;
@@ -191,7 +191,7 @@ const StudentDashboard = () => {
     setFormData({
       teamLead: p.teamLead,
       registrationNumber: p.registrationNumber || '',
-      memberCount: p.members?.length || 2,
+      memberCount: Array.isArray(p.members) ? p.members.length : 2,
       members: p.members?.map((m) => ({
         name: m.name || '',
         registrationNumber: m.registrationNumber || '',
@@ -212,16 +212,19 @@ const StudentDashboard = () => {
   const handleSubmit = async (e) => {
     e.preventDefault();
     setIsSubmitting(true);
-    const data = buildProjectFormData(formData, files);
 
     try {
+      const preparedFiles = await prepareSubmissionFiles(files);
+      const data = buildProjectFormData(formData, preparedFiles);
+
       if (isEditing && selectedProject) {
-        await projectService.updateProject(selectedProject._id, data);
+        const updated = await projectService.updateProject(selectedProject._id, data);
+        setProjects((prev) => prev.map((p) => (p._id === updated._id ? updated : p)));
       } else {
-        await projectService.submitProject(data);
+        const created = await projectService.submitProject(data);
+        setProjects((prev) => [created, ...prev]);
       }
 
-      await fetchMyProjects();
       setView('list');
       resetForm();
     } catch (err) {
@@ -309,7 +312,7 @@ const StudentDashboard = () => {
                         </div>
                       </td>
                       <td className="hide-tablet" style={{ color: '#64748b', fontSize: '11px' }}>
-                        {p.members?.map((m) => m.name).join(', ')}
+                        {p.members?.length > 0 ? p.members.map((m) => m.name).join(', ') : 'Solo (Lead Only)'}
                       </td>
                       <td className="hidden-mobile" style={{ color: '#94a3b8', fontSize: '11px' }}>
                         {formatDateGB(p.submittedAt)}
@@ -413,12 +416,16 @@ const StudentDashboard = () => {
                     <div>
                       <p className="official-label">Team Members</p>
                       <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem', marginTop: '0.75rem' }}>
-                        {selectedProject.members?.map((m, i) => (
+                        {selectedProject.members?.length > 0 ? selectedProject.members.map((m, i) => (
                           <span key={i} className="status-badge" style={{ background: 'var(--bg-subtle)', color: 'var(--text-body)', border: '1px solid var(--border-dark)', fontSize: '9px', padding: '0.5rem 1rem', fontWeight: '800', display: 'flex', flexDirection: 'column' }}>
                             <span style={{ color: 'var(--text-title)' }}>{m.name?.toUpperCase()}</span>
                             <span style={{ fontSize: '7px', opacity: 0.6 }}>{m.registrationNumber}</span>
                           </span>
-                        ))}
+                        )) : (
+                          <span style={{ fontSize: '11px', fontWeight: '700', color: 'var(--text-muted)' }}>
+                            Solo Project (Lead Only)
+                          </span>
+                        )}
                       </div>
                     </div>
                   </div>
@@ -639,11 +646,16 @@ const StudentDashboard = () => {
                     variant="form"
                     value={formData.memberCount}
                     onChange={(count) => handleMemberCountChange({ target: { value: count } })}
-                    options={[2, 3, 4, 5, 6].map((num) => ({ value: num, label: `${num} Members` }))}
+                    options={[
+                      { value: 0, label: 'None (Solo / Lead Only)' },
+                      { value: 1, label: '1 Member' },
+                      ...[2, 3, 4, 5, 6].map((num) => ({ value: num, label: `${num} Members` }))
+                    ]}
                     ariaLabel="Team Members Count"
                   />
                 </div>
 
+                {formData.members.length > 0 && (
                 <div className="submission-members-grid">
                   {formData.members.map((member, index) => (
                     <div key={index} style={{ background: 'var(--bg-subtle)', padding: '1.5rem', borderRadius: '8px', border: '1px solid var(--border-dark)' }}>
@@ -664,6 +676,7 @@ const StudentDashboard = () => {
                     </div>
                   ))}
                 </div>
+                )}
 
                 <div className="grid-2">
                   <div className="form-group">
@@ -710,7 +723,7 @@ const StudentDashboard = () => {
             style={{ position: 'fixed', inset: 0, background: 'rgba(15, 23, 42, 0.8)', backdropFilter: 'blur(8px)', zIndex: 9999, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', color: 'white' }}
           >
             <div className="loader-ring" style={{ width: '64px', height: '64px', borderTopColor: '#e11d48' }}></div>
-            <p style={{ marginTop: '1.5rem', fontWeight: '900', letterSpacing: '0.2em', fontSize: '12px' }}>PROCESSING SECURE UPLOAD...</p>
+            <p style={{ marginTop: '1.5rem', fontWeight: '900', letterSpacing: '0.2em', fontSize: '12px' }}>Processing Submission</p>
           </motion.div>
         )}
       </AnimatePresence>
