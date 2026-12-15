@@ -13,7 +13,7 @@ import CustomSelect from '../components/CustomSelect';
 import Pagination from '../components/Pagination';
 import { getFileUrl } from '../services/apiClient';
 import projectService from '../services/projectService';
-import { buildProjectFormData, validateProjectUploadFile } from '../utils/fileHelpers';
+import { buildProjectFormData, prepareSubmissionFiles, validateProjectUploadFile } from '../utils/fileHelpers';
 import { formatDateGB, getStatusBadgeClass, DEPARTMENT_ORDER, sortDepartments, deriveSectionFromRegNo, getProjectSections, getReviewFeedbackDisplay } from '../utils/formatters';
 
 const PAGE_SIZE = 20;
@@ -212,16 +212,19 @@ const StudentDashboard = () => {
   const handleSubmit = async (e) => {
     e.preventDefault();
     setIsSubmitting(true);
-    const data = buildProjectFormData(formData, files);
 
     try {
+      const preparedFiles = await prepareSubmissionFiles(files);
+      const data = buildProjectFormData(formData, preparedFiles);
+
       if (isEditing && selectedProject) {
-        await projectService.updateProject(selectedProject._id, data);
+        const updated = await projectService.updateProject(selectedProject._id, data);
+        setProjects((prev) => prev.map((p) => (p._id === updated._id ? updated : p)));
       } else {
-        await projectService.submitProject(data);
+        const created = await projectService.submitProject(data);
+        setProjects((prev) => [created, ...prev]);
       }
 
-      await fetchMyProjects();
       setView('list');
       resetForm();
     } catch (err) {
@@ -710,7 +713,7 @@ const StudentDashboard = () => {
             style={{ position: 'fixed', inset: 0, background: 'rgba(15, 23, 42, 0.8)', backdropFilter: 'blur(8px)', zIndex: 9999, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', color: 'white' }}
           >
             <div className="loader-ring" style={{ width: '64px', height: '64px', borderTopColor: '#e11d48' }}></div>
-            <p style={{ marginTop: '1.5rem', fontWeight: '900', letterSpacing: '0.2em', fontSize: '12px' }}>PROCESSING SECURE UPLOAD...</p>
+            <p style={{ marginTop: '1.5rem', fontWeight: '900', letterSpacing: '0.2em', fontSize: '12px' }}>Processing Submission</p>
           </motion.div>
         )}
       </AnimatePresence>

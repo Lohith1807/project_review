@@ -16,6 +16,62 @@ export function validateProjectUploadFile(fieldName, file) {
   return null;
 }
 
+const RASTER_COMPRESSIBLE_TYPES = new Set(['image/jpeg', 'image/jpg', 'image/png', 'image/webp']);
+const COMPRESS_MIN_BYTES = 180 * 1024;
+const MAX_IMAGE_DIMENSION = 1440;
+
+export async function compressImageForUpload(file) {
+  if (
+    !file ||
+    file.size <= COMPRESS_MIN_BYTES ||
+    !RASTER_COMPRESSIBLE_TYPES.has(String(file.type || '').toLowerCase()) ||
+    typeof document === 'undefined' ||
+    typeof createImageBitmap !== 'function'
+  ) {
+    return file;
+  }
+
+  let bitmap;
+  try {
+    bitmap = await createImageBitmap(file);
+    const scale = Math.min(1, MAX_IMAGE_DIMENSION / Math.max(bitmap.width, bitmap.height));
+    const width = Math.max(1, Math.round(bitmap.width * scale));
+    const height = Math.max(1, Math.round(bitmap.height * scale));
+
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return file;
+
+    ctx.drawImage(bitmap, 0, 0, width, height);
+    const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/webp', 0.82));
+    if (!blob || blob.size >= file.size) {
+      return file;
+    }
+
+    const baseName = file.name.replace(/\.[^.]+$/, '');
+    return new File([blob], `${baseName}.webp`, { type: 'image/webp', lastModified: Date.now() });
+  } catch {
+    return file;
+  } finally {
+    bitmap?.close?.();
+  }
+}
+
+export async function prepareSubmissionFiles(files) {
+  const [initialImage, finalImage] = await Promise.all([
+    compressImageForUpload(files?.initialImage),
+    compressImageForUpload(files?.finalImage)
+  ]);
+
+  return {
+    initialImage,
+    finalImage,
+    report: files?.report || null
+  };
+}
+
 export function buildProjectFormData(formData, files) {
   const data = new FormData();
   Object.keys(formData).forEach((key) => {

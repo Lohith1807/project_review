@@ -101,7 +101,9 @@ projectSchema.index({ sections: 1 });
 
 projectSchema.pre('save', async function (next) {
   if (this.isNew && !this.projectNumber) {
-    const lastProject = await this.constructor.findOne({}, {}, { sort: { projectNumber: -1 } });
+    const lastProject = await this.constructor
+      .findOne({}, { projectNumber: 1 }, { sort: { projectNumber: -1 } })
+      .lean();
     if (lastProject && lastProject.projectNumber) {
       this.projectNumber = lastProject.projectNumber + 1;
     } else {
